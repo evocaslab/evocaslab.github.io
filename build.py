@@ -12,9 +12,10 @@ Usage:
 Standard library only, no network. tools.json and schemas.json are generated in the HQ repo
 (`just docs-site-tools write`) from the public registry entries; never edit them by hand.
 
-Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers) and a
-rel=canonical on https://docs.evocaslab.com. The check fails on a page without them, on any <script>, <style> or
-style= attribute, and on a resource (src=, <link href=) that is not served from this site.
+Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
+indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
+check fails on a page without them, on any <script>, <style> or style= attribute, and on a resource (src=, <link href=)
+that is not served from this site.
 """
 
 from __future__ import annotations
@@ -26,17 +27,22 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
 HOST = "https://docs.evocaslab.com"
 LAB = "https://evocaslab.com"
+BRAND = "EvoCASLab"
 SCHEMA_HOST = "https://schemas.evocaslab.com"
+SECURITY_CONTACT = "mailto:security@evocaslab.com"
+SECURITY_POLICY = "https://github.com/evocaslab/.github/blob/main/SECURITY.md"
 CSP = (
     "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
     "upgrade-insecure-requests"
 )
+STATIC = ("style.css", "favicon.svg", "favicon.ico")
 
 
 @dataclass(frozen=True)
@@ -47,7 +53,7 @@ class Page:
     description: str
     body: str
     nav: str | None = None  # which nav entry is current
-    index: bool = True  # false: noindex, not in the sitemap
+    index: bool = True  # false: noindex, no canonical, not in the sitemap
 
 
 def esc(text: object) -> str:
@@ -64,7 +70,11 @@ def layout(page: Page) -> str:
         current = ' aria-current="page"' if page.nav == key else ""
         return f'<li><a href="{href}"{current}>{label}</a></li>'
 
-    robots = "" if page.index else '\n<meta name="robots" content="noindex">'
+    head_meta = (
+        f'<link rel="canonical" href="{HOST}{page.path}">'
+        if page.index
+        else '<meta name="robots" content="noindex">'
+    )
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -74,19 +84,21 @@ def layout(page: Page) -> str:
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="light dark">
 <title>{esc(page.title)}</title>
-<meta name="description" content="{esc(page.description)}">{robots}
-<link rel="canonical" href="{HOST}{page.path}">
+<meta name="description" content="{esc(page.description)}">
+{head_meta}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
-<a class="lab" href="{LAB}">EvoCAS Lab</a>
+<a class="home" href="/"><img src="/favicon.svg" alt="" width="28" height="28"><span>{BRAND} <b>docs</b></span></a>
 <nav aria-label="Site">
 <ul>
 {nav_link("tools", "/", "Tools")}
 {nav_link("schemas", "/schemas/", "Schemas")}
 <li><a href="https://github.com/evocaslab">GitHub</a></li>
+<li><a href="{LAB}">evocaslab.com</a></li>
 </ul>
 </nav>
 </header>
@@ -94,19 +106,36 @@ def layout(page: Page) -> str:
 {page.body}
 </main>
 <footer class="site-footer">
-<p><a href="{LAB}">evocaslab.com</a> · Docs for the EvoCAS Lab public tools ·
-<a href="/llms.txt">llms.txt</a> · <a href="https://github.com/evocaslab/evocaslab.github.io">Source</a></p>
+<p>Docs for the public tools of <a href="{LAB}">{BRAND}</a> ·
+<a href="/llms.txt">llms.txt</a> · <a href="/.well-known/security.txt">Security</a> ·
+<a href="https://github.com/evocaslab/evocaslab.github.io">Source</a></p>
+<p>Texts CC BY 4.0; the {BRAND} name and logo are not licensed. No cookies, no trackers.</p>
 </footer>
 </body>
 </html>
 """
 
 
+def status_chips(tool: dict[str, Any]) -> str:
+    """Status line of a card: release and docs state, from facts in tools.json only."""
+    chips: list[str] = []
+    release = tool.get("release")
+    if isinstance(release, str) and release:
+        chips.append(f'<li class="ok">Released {esc(release)}</li>')
+    else:
+        chips.append('<li class="pending">No release yet</li>')
+    if https(tool.get("guide")):
+        chips.append('<li class="ok">Docs live</li>')
+    else:
+        chips.append('<li class="pending">Docs coming</li>')
+    return f'<ul class="status" aria-label="Status">{"".join(chips)}</ul>'
+
+
 def tool_card(tool: dict[str, Any]) -> str:
     name = esc(tool["name"])
     links: list[str] = []
     if guide := https(tool.get("guide")):
-        links.append(f'<li><a href="{esc(guide)}">Guide</a></li>')
+        links.append(f'<li><a href="{esc(guide)}">Docs</a></li>')
     if brand := https(tool.get("brand_book")):
         links.append(f'<li><a href="{esc(brand)}">Brand book</a></li>')
     count = int(tool.get("schemas") or 0)
@@ -119,6 +148,7 @@ def tool_card(tool: dict[str, Any]) -> str:
     tag_list = f'\n<ul class="tags" aria-label="Topics">{tags}</ul>' if tags else ""
     return f"""<article class="tool-card" id="{name}" aria-labelledby="{name}-title">
 <h2 id="{name}-title">{name}</h2>
+{status_chips(tool)}
 <p>{esc(tool["description"])}</p>
 <ul class="links" aria-label="{name} links">{"".join(links)}</ul>{tag_list}
 </article>"""
@@ -126,13 +156,13 @@ def tool_card(tool: dict[str, Any]) -> str:
 
 def index_page(tools: list[dict[str, Any]]) -> Page:
     cards = "\n".join(tool_card(t) for t in tools) or "<p>No public tool yet.</p>"
-    body = f"""<h1>EvoCAS Lab docs</h1>
-<p class="lead">Guides, brand books and file-format schemas for the public tools of
-<a href="{LAB}">EvoCAS Lab</a>. Each tool's own docs live at <code>docs.evocaslab.com/&lt;tool&gt;/</code>.</p>
+    body = f"""<h1>{BRAND} docs</h1>
+<p class="lead">Guides, brand books and file-format schemas for the open-source tools of
+<a href="{LAB}">{BRAND}</a>. Each tool's own docs live at <code>docs.evocaslab.com/&lt;tool&gt;/</code>.</p>
 <section class="tools" aria-label="Tools">
 {cards}
 </section>"""
-    return Page("/", "index.html", "EvoCAS Lab docs", "Docs for the EvoCAS Lab public tools.", body, nav="tools")
+    return Page("/", "index.html", f"{BRAND} docs", f"Docs for the {BRAND} public tools.", body, nav="tools")
 
 
 def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> Page:
@@ -160,7 +190,7 @@ def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> 
 </section>""")
     listing = "\n".join(groups) or '<p class="empty">No schema is published yet. The first one appears here when a tool tags it.</p>'
     body = f"""<h1>Schemas</h1>
-<p class="lead">JSON Schemas (dialect 2020-12) for the file formats of the EvoCAS Lab tools, for editors and validators.</p>
+<p class="lead">JSON Schemas (dialect 2020-12) for the file formats of the {BRAND} tools, for editors and validators.</p>
 <h2>How the versions work</h2>
 <ul class="rules">
 <li>Every schema has one URL per version, which is also its <code>$id</code>:
@@ -177,18 +207,22 @@ meaning is a new major; tools refuse a newer major and read older ones through <
     return Page(
         "/schemas/",
         "schemas/index.html",
-        "Schemas · EvoCAS Lab docs",
-        "Versioned JSON Schemas of the EvoCAS Lab tools and the rule for their URLs.",
+        f"Schemas · {BRAND} docs",
+        f"Versioned JSON Schemas of the {BRAND} tools and the rule for their URLs.",
         body,
         nav="schemas",
     )
 
 
-def not_found_page() -> Page:
-    body = """<h1>Page not found</h1>
+def not_found_page(tools: list[dict[str, Any]]) -> Page:
+    links = "".join(
+        f'<li><a href="{esc(g)}">{esc(t["name"])}</a></li>' for t in tools if (g := https(t.get("guide")))
+    )
+    docs = f'\n<p>Tool docs:</p>\n<ul>{links}</ul>' if links else ""
+    body = f"""<h1>Page not found</h1>
 <p>This address has no page. The <a href="/">list of tools</a> links to every tool's docs, and
-<a href="/schemas/">Schemas</a> lists the published file formats.</p>"""
-    return Page("/404.html", "404.html", "Not found · EvoCAS Lab docs", "Page not found.", body, index=False)
+<a href="/schemas/">Schemas</a> lists the published file formats.</p>{docs}"""
+    return Page("/404.html", "404.html", f"Not found · {BRAND} docs", "Page not found.", body, index=False)
 
 
 def sitemap(pages: list[Page], tools: list[dict[str, Any]]) -> str:
@@ -204,9 +238,9 @@ def sitemap(pages: list[Page], tools: list[dict[str, Any]]) -> str:
 
 def llms_txt(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> str:
     lines = [
-        "# EvoCAS Lab docs",
+        f"# {BRAND} docs",
         "",
-        "> Docs for the public tools of EvoCAS Lab (https://evocaslab.com): one guide per tool at "
+        f"> Docs for the open-source tools of {BRAND} ({LAB}): one guide per tool at "
         "https://docs.evocaslab.com/<tool>/, brand books, and versioned JSON Schemas at "
         "https://schemas.evocaslab.com/<tool>/<format>/<major>.<minor>.json (immutable, one git tag each).",
         "",
@@ -224,29 +258,51 @@ def llms_txt(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> str:
 
 
 def robots_txt() -> str:
-    return f"User-agent: *\nAllow: /\n\nSitemap: {HOST}/sitemap.xml\n"
+    # Open-source docs: search, AI input and training allowed, stated as content signals (HQ public-site-root-files).
+    return (
+        "User-agent: *\n"
+        "Content-Signal: search=yes, ai-input=yes, ai-train=yes\n"
+        "Allow: /\n\n"
+        f"Sitemap: {HOST}/sitemap.xml\n"
+    )
 
 
-def build(out: Path) -> None:
+def security_txt(now: datetime) -> str:
+    """RFC 9116 file; Expires 180 days after the build, so every deploy renews it."""
+    expires = (now + timedelta(days=180)).strftime("%Y-%m-%dT00:00:00.000Z")
+    return (
+        f"Contact: {SECURITY_CONTACT}\n"
+        f"Expires: {expires}\n"
+        "Preferred-Languages: en\n"
+        f"Canonical: {HOST}/.well-known/security.txt\n"
+        f"Policy: {SECURITY_POLICY}\n"
+    )
+
+
+def build(out: Path, now: datetime | None = None) -> None:
     tools: list[dict[str, Any]] = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
     schemas: list[dict[str, Any]] = json.loads((HERE / "schemas.json").read_text(encoding="utf-8"))
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    pages = [index_page(tools), schemas_page(tools, schemas), not_found_page()]
+    pages = [index_page(tools), schemas_page(tools, schemas), not_found_page(tools)]
     for page in pages:
         target = out / page.file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(layout(page), encoding="utf-8")
-    shutil.copy(HERE / "static" / "style.css", out / "style.css")
+    for name in STATIC:
+        shutil.copy(HERE / "static" / name, out / name)
     shutil.copy(HERE / "CNAME", out / "CNAME")
     (out / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(pages, tools), encoding="utf-8")
     (out / "llms.txt").write_text(llms_txt(tools, schemas), encoding="utf-8")
+    (out / ".well-known").mkdir()
+    (out / ".well-known" / "security.txt").write_text(security_txt(now or datetime.now(UTC)), encoding="utf-8")
 
 
 _HEAD_FIRST = re.compile(r"<head>\s*<meta http-equiv=\"Content-Security-Policy\" content=\"([^\"]*)\">")
 _CANONICAL = re.compile(r'<link rel="canonical" href="https://docs\.evocaslab\.com/[^"]*">')
+_NOINDEX = '<meta name="robots" content="noindex">'
 _RESOURCE = re.compile(r'\ssrc="([^"]*)"|<link\s(?![^>]*rel="canonical")[^>]*href="([^"]*)"')
 
 
@@ -261,17 +317,25 @@ def check(out: Path) -> list[str]:
         head = _HEAD_FIRST.search(text)
         if not head or head.group(1) != CSP:
             problems.append(f"{where}: the CSP meta tag is missing, changed or not first in <head>")
-        if not _CANONICAL.search(text):
-            problems.append(f"{where}: no rel=canonical on {HOST}")
+        if not _CANONICAL.search(text) and _NOINDEX not in text:
+            problems.append(f"{where}: neither rel=canonical on {HOST} nor noindex")
         if re.search(r"<script|<style|\sstyle=|\son[a-z]+=", text, re.IGNORECASE):
             problems.append(f"{where}: inline script, style or event handler")
         for m in _RESOURCE.finditer(text):
             url = m.group(1) or m.group(2)
             if not url.startswith("/") or url.startswith("//"):
                 problems.append(f"{where}: resource {url} is not served from this site")
-    for name in ("404.html", "robots.txt", "sitemap.xml", "llms.txt", "CNAME"):
+    required = ("404.html", "robots.txt", "sitemap.xml", "llms.txt", "CNAME", ".well-known/security.txt", *STATIC)
+    for name in required:
         if not (out / name).is_file():
             problems.append(f"{out}: {name} is missing")
+    security = out / ".well-known" / "security.txt"
+    if security.is_file():
+        fields = dict(
+            line.split(": ", 1) for line in security.read_text(encoding="utf-8").splitlines() if ": " in line
+        )
+        if "Contact" not in fields or "Expires" not in fields:
+            problems.append(f"{security}: Contact or Expires is missing")
     return problems
 
 

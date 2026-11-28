@@ -1,24 +1,30 @@
-/* docs.evocaslab.com root site. System fonts only: no font or script is loaded from anywhere else. */
+/* docs.evocaslab.com root site. System fonts only: no font or script is loaded from anywhere else.
+   Colour roles from the EvoCASLab brand kit (evocaslab/site brand/brand.yaml): paper, surface, ink, muted, primary,
+   sun. Change them there first, then here. */
 :root {
-  --bg: #ffffff;
-  --fg: #1b1f24;
-  --muted: #57606a;
-  --line: #d0d7de;
-  --card: #f6f8fa;
-  --link: #0a58ca;
-  --focus: #bf5700;
+  --bg: #fbfbf8;
+  --fg: #1c1d1f;
+  --muted: #55595f;
+  --line: #d9dbd4;
+  --card: #ffffff;
+  --link: #0a6b4a;
+  --focus: #0a6b4a;
+  --ok: #0a6b4a;
+  --pending: #8a5a00;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1117;
-    --fg: #e6edf3;
-    --muted: #9198a1;
-    --line: #30363d;
-    --card: #161b22;
-    --link: #6cb6ff;
-    --focus: #ffa657;
+    --bg: #14161a;
+    --fg: #e8e9ea;
+    --muted: #a3a8b0;
+    --line: #2d3138;
+    --card: #1b1e23;
+    --link: #4fd1a5;
+    --focus: #4fd1a5;
+    --ok: #4fd1a5;
+    --pending: #e8b030;
   }
 }
 
@@ -77,15 +83,24 @@ main,
   border-bottom: 1px solid var(--line);
 }
 
-.lab {
+.home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   font-weight: 700;
   font-size: 1.2rem;
   color: var(--fg);
   text-decoration: none;
 }
 
+.home b {
+  color: var(--link);
+  font-weight: 600;
+}
+
 .site-header ul,
 .links,
+.status,
 .tags {
   list-style: none;
   margin: 0;
@@ -121,6 +136,25 @@ main,
 .tool-card h2 {
   margin: 0 0 0.5rem;
   font-size: 1.3rem;
+}
+
+.status {
+  gap: 0.25rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.status li {
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  padding: 0 0.6rem;
+}
+
+.status .ok {
+  color: var(--ok);
+}
+
+.status .pending {
+  color: var(--pending);
 }
 
 .tags {
