@@ -1,0 +1,50 @@
+[
+  {
+    "name": "atlas",
+    "description": "Architecture, checked against the code. A YAML model of elements and relations, validated against the code and exported to diagrams, for AI-assisted development.",
+    "repo": "https://github.com/evocaslab/atlas",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/atlas/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "cli",
+      "wasm",
+      "architecture",
+      "diagrams",
+      "ai-dev"
+    ]
+  },
+  {
+    "name": "dossier",
+    "description": "Check a repo's dossier (purpose, reasoning, design, contract, trust, help, agent files) by repo kind, with no LLM; CI-ready.",
+    "repo": "https://github.com/evocaslab/dossier",
+    "guide": null,
+    "brand_book": null,
+    "release": "v0.1.1",
+    "schemas": 0,
+    "tags": [
+      "python",
+      "cli",
+      "docs",
+      "architecture",
+      "ai-dev"
+    ]
+  },
+  {
+    "name": "svgward",
+    "description": "Checks and sanitises SVG files against an allowlist, so uploaded or embedded images cannot run scripts.",
+    "repo": "https://github.com/evocaslab/svgward",
+    "guide": null,
+    "brand_book": null,
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "python",
+      "cli",
+      "svg",
+      "security"
+    ]
+  }
+]
