@@ -1,0 +1,4 @@
+id: main--then--deploy
+from: main
+to: deploy
+label: "push to main"

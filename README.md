@@ -21,6 +21,7 @@ site at `https://docs.evocaslab.com/<tool>/`.
   python3 build.py && python3 -m http.server -d _site 8000
   ```
 
+- `justfile`: `just q-check`, the gate before a change lands (the build above, as CI runs it).
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the
   brand kit of [evocaslab/site](https://evocaslab.com).
 - `.github/workflows/pages.yml`: builds on every push and pull request, deploys from `main` (Pages source "GitHub

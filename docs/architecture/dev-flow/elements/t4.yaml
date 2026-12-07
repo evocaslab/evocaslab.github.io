@@ -1,0 +1,6 @@
+id: t4
+kind: component
+name: "T4 dependency bots"
+tags: [tier, final]
+lane: Nightly
+description: "Dependabot version updates of the pinned Actions and tools. No scheduled gate. Findings come back as new tasks."

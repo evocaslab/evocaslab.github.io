@@ -1,0 +1,6 @@
+id: item
+kind: component
+name: "Task"
+tags: [initial]
+lane: Plan
+description: "One backlog item or request, taken up as a change."
