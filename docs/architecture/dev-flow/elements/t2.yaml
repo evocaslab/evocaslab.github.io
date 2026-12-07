@@ -1,0 +1,6 @@
+id: t2
+kind: component
+name: "T2 build check"
+tags: [tier]
+lane: Land
+description: "Pages workflow, job build, on every push and pull request: build.py builds the site and checks every page (CSP, canonical, no inline or foreign resources). The same command runs locally."
