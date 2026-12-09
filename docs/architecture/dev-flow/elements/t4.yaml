@@ -1,0 +1,8 @@
+id: t4
+kind: component
+name: "T4 nightly: build, hooks, history scan"
+tags: [tier, final]
+lane: Nightly
+description: "nightly.yml, daily: the site build and its page checks, the prek hooks on all files and a secret scan of the whole git history. Dependabot updates the pins. Findings come back as new tasks."
+sources:
+  - {kind: file, ref: .github/workflows/nightly.yml}

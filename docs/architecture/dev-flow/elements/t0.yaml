@@ -1,0 +1,8 @@
+id: t0
+kind: component
+name: "T0 commit hooks"
+tags: [tier]
+lane: Commit
+description: "prek hooks on every commit: file checks and gitleaks on the staged changes."
+sources:
+  - {kind: file, ref: .pre-commit-config.yaml}

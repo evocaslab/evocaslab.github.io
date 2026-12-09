@@ -1,0 +1,6 @@
+id: deploy
+kind: component
+name: "Deploy to Pages"
+tags: [tier]
+lane: Release
+description: "Job deploy publishes the built site, only from main and only after the build job passed. No tags."

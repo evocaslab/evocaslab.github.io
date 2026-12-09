@@ -1,0 +1,6 @@
+id: main
+kind: component
+name: "main"
+tags: [tier]
+lane: Main
+description: "A push here goes live when the build passes."

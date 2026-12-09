@@ -1,0 +1,8 @@
+# The path of a change in this repo as an Atlas model, written by hand (practice: dev-flow.md).
+format: atlas/0
+workspace: dev-flow
+title: "evocaslab.github.io dev flow: build check, then Pages"
+sources:
+  - {repo: evocaslab/evocaslab.github.io, path: ., model: docs/architecture/dev-flow/}
+imports: []
+exports: []
