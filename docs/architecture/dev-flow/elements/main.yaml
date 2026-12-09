@@ -3,4 +3,4 @@ kind: component
 name: "main"
 tags: [tier]
 lane: Main
-description: "No git hooks. A push here goes live when the build passes."
+description: "A push here goes live when the build passes."
