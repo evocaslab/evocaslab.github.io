@@ -1,0 +1,35 @@
+# T4, once a day on `main`: what can turn red with no commit. The site build and its page checks, the prek hooks, and
+# a secret scan of the whole git history. Nothing is deployed from here. A red run blocks a deploy and a release tag,
+# never a landing. GitHub-hosted runner only; actions are pinned by full commit SHA; the token can only read.
+name: nightly
+
+on:
+  schedule:
+    - cron: "39 3 * * *" # 03:39 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history scan needs every commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Build and check the site
+        run: python3 build.py --out _site
+      - name: Hooks
+        run: uvx prek@0.5.10 run --all-files --show-diff-on-failure
+      - name: Scan the whole history for secrets
+        run: uvx prek@0.5.10 run gitleaks-history --hook-stage manual --all-files
