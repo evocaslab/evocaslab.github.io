@@ -3,7 +3,7 @@
 # appears under "Other". The order inside a list is the default ("curated") order.
 
 # Shown first, in their own section.
-pinned = ["dossier", "ui"]
+pinned = ["tierline", "dossier", "ui", "ommascore"]
 
 [[group]]
 id = "standalone"
