@@ -1,4 +1,5 @@
-# Builds docs.evocaslab.com from tools.json and schemas.json (build.py) and deploys it to GitHub Pages.
+# Builds docs.evocaslab.com from public GitHub data (collect.py, then build.py) and deploys it to GitHub Pages, on every
+# push to main and every six hours. A failed collection fails the build, so the last good site stays up.
 # Copied from the evocaslab/repo-template pages.yml draft. Repo setting, once (the maintainer's step):
 #   gh api -X PUT repos/evocaslab/evocaslab.github.io/pages -f build_type=workflow
 # and the `github-pages` environment limited to the `main` branch. Until then Pages keeps the legacy branch build.
@@ -10,6 +11,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # GitHub disables schedules in a public repo after 60 days without a commit; the page shows its own date.
+  schedule:
+    - cron: "23 */6 * * *" # UTC
 
 # One deploy at a time; a running deploy is never cancelled half-way.
 concurrency:
@@ -29,8 +33,18 @@ jobs:
           persist-credentials: false
       # Builds _site/ and checks every page: meta CSP first in <head>, rel=canonical, no inline script or style,
       # no resource from another host (HQ practices/web-site-privacy-and-headers.md, GitHub Pages meta-CSP exception).
-      - name: Build and check the site
-        run: python3 build.py --out _site
+      - name: Tests and a build from the test data
+        run: |
+          python3 -B -m unittest -q
+          python3 build.py --data testdata/data.json --out _site
+      - if: github.event_name != 'pull_request'
+        name: Collect public GitHub data
+        run: python3 collect.py --out data.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: github.event_name != 'pull_request'
+        name: Build and check the site
+        run: python3 build.py --data data.json --out _site
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - if: github.event_name != 'pull_request'

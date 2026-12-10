@@ -3,14 +3,13 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Build the docs.evocaslab.com root site from tools.json and schemas.json, then check it.
+"""Build the docs.evocaslab.com root site from the data collect.py wrote, then check it.
 
 Usage:
-    python3 build.py [--out _site]      build into OUT and run the checks (CI: .github/workflows/pages.yml)
-    python3 build.py --check-only DIR   only check an already built DIR
+    python3 build.py --data data.json [--out _site]   build into OUT and run the checks (CI: pages.yml)
+    python3 build.py --check-only DIR                 only check an already built DIR
 
-Standard library only, no network. tools.json and schemas.json are generated in the HQ repo
-(`just docs-site-tools write`) from the public registry entries; never edit them by hand.
+Standard library only, no network.
 
 Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
 indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
@@ -58,6 +57,15 @@ class Page:
 
 def esc(text: object) -> str:
     return html.escape(str(text), quote=True)
+
+
+def free(text: object) -> str:
+    """Escape free text from GitHub; "=" too, so a quoted "onload=..." does not read as an event handler."""
+    return esc(text).replace("=", "&#61;")
+
+
+def day(stamp: str) -> str:
+    return f'<time datetime="{esc(stamp)}">{esc(stamp[:10])}</time>'
 
 
 def https(url: object) -> str | None:
@@ -117,17 +125,19 @@ def layout(page: Page) -> str:
 
 
 def status_chips(tool: dict[str, Any]) -> str:
-    """Status line of a card: release and docs state, from facts in tools.json only."""
+    """Status line of a card: release and docs state, from the collected facts only."""
     chips: list[str] = []
-    release = tool.get("release")
+    release, tag = tool.get("release"), tool.get("tag")
     if isinstance(release, str) and release:
         chips.append(f'<li class="ok">Released {esc(release)}</li>')
+    elif isinstance(tag, str) and tag:
+        chips.append(f'<li class="ok">Tagged {esc(tag)}</li>')
     else:
         chips.append('<li class="pending">No release yet</li>')
     if https(tool.get("guide")):
         chips.append('<li class="ok">Docs live</li>')
     else:
-        chips.append('<li class="pending">Docs coming</li>')
+        chips.append('<li class="pending">Docs in the README</li>')
     return f'<ul class="status" aria-label="Status">{"".join(chips)}</ul>'
 
 
@@ -149,23 +159,76 @@ def tool_card(tool: dict[str, Any]) -> str:
     return f"""<article class="tool-card" id="{name}" aria-labelledby="{name}-title">
 <h2 id="{name}-title">{name}</h2>
 {status_chips(tool)}
-<p>{esc(tool["description"])}</p>
+<p>{free(tool["description"])}</p>
 <ul class="links" aria-label="{name} links">{"".join(links)}</ul>{tag_list}
 </article>"""
 
 
-def index_page(tools: list[dict[str, Any]]) -> Page:
-    cards = "\n".join(tool_card(t) for t in tools) or "<p>No public tool yet.</p>"
+def release_list(releases: list[dict[str, str]]) -> str:
+    if not releases:
+        return ""
+    items = "\n".join(
+        f'<li>{day(r["date"])} · <a href="{esc(https(r.get("url")) or "")}">{esc(r["tool"])} {esc(r["tag"])}</a></li>'
+        for r in releases
+    )
+    return f"""
+<section aria-labelledby="releases">
+<h2 id="releases">Latest releases</h2>
+<ul>
+{items}
+</ul>
+</section>"""
+
+
+def change_list(changes: list[dict[str, str]]) -> str:
+    if not changes:
+        return ""
+    items = "\n".join(
+        f'<li>{day(c["date"])} · <b>{esc(c["tool"])}</b> '
+        f'<a href="{esc(https(c.get("url")) or "")}">{free(c["subject"])}</a></li>'
+        for c in changes
+    )
+    return f"""
+<section aria-labelledby="changes">
+<h2 id="changes">Recent changes</h2>
+<ul>
+{items}
+</ul>
+</section>"""
+
+
+def index_page(data: dict[str, Any]) -> Page:
+    tools = data["tools"]
+    generated = data["generated"]
+    updated = f'<time datetime="{esc(generated)}">{esc(generated[:10])} {esc(generated[11:16])} UTC</time>'
+    cards ="\n".join(tool_card(t) for t in tools) or "<p>No public tool yet.</p>"
     body = f"""<h1>{BRAND} docs</h1>
 <p class="lead">Guides, brand books and file-format schemas for the open-source tools of
 <a href="{LAB}">{BRAND}</a>. Each tool's own docs live at <code>docs.evocaslab.com/&lt;tool&gt;/</code>.</p>
+<p class="empty">Updated {updated} from public GitHub data; rebuilt every six hours.
+See <a href="#releases">latest releases</a> and <a href="#changes">recent changes</a>.</p>
 <section class="tools" aria-label="Tools">
 {cards}
-</section>"""
+</section>{release_list(data["releases"])}{change_list(data["changes"])}"""
     return Page("/", "index.html", f"{BRAND} docs", f"Docs for the {BRAND} public tools.", body, nav="tools")
 
 
-def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> Page:
+def served_list(served: list[dict[str, str]]) -> str:
+    if not served:
+        return ""
+    items = "\n".join(
+        f'<li><b>{esc(s["tool"])}</b> <a href="{esc(https(s.get("url")) or "")}"><code>{esc(s["file"])}</code></a></li>'
+        for s in served
+    )
+    return f"""
+<h2>Served by a tool's docs</h2>
+<p>These follow the tool's latest docs and may change; they have no versioned URL yet.</p>
+<ul>
+{items}
+</ul>"""
+
+
+def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]], served: list[dict[str, str]]) -> Page:
     groups: list[str] = []
     for tool in tools:
         rows = [s for s in schemas if s.get("tool") == tool["name"]]
@@ -188,7 +251,9 @@ def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> 
 </tbody>
 </table>
 </section>""")
-    listing = "\n".join(groups) or '<p class="empty">No schema is published yet. The first one appears here when a tool tags it.</p>'
+    listing = "\n".join(groups) or (
+        '<p class="empty">No schema has a versioned URL yet. The first one appears here when a tool tags it.</p>'
+    )
     body = f"""<h1>Schemas</h1>
 <p class="lead">JSON Schemas (dialect 2020-12) for the file formats of the {BRAND} tools, for editors and validators.</p>
 <h2>How the versions work</h2>
@@ -203,7 +268,7 @@ The format version is independent of the tool's own version.</li>
 meaning is a new major; tools refuse a newer major and read older ones through <code>migrate</code>.</li>
 </ul>
 <h2>Published schemas</h2>
-{listing}"""
+{listing}{served_list(served)}"""
     return Page(
         "/schemas/",
         "schemas/index.html",
@@ -279,13 +344,14 @@ def security_txt(now: datetime) -> str:
     )
 
 
-def build(out: Path, now: datetime | None = None) -> None:
-    tools: list[dict[str, Any]] = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
-    schemas: list[dict[str, Any]] = json.loads((HERE / "schemas.json").read_text(encoding="utf-8"))
+def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
+    data: dict[str, Any] = json.loads(data_file.read_text(encoding="utf-8"))
+    tools: list[dict[str, Any]] = data["tools"]
+    schemas: list[dict[str, Any]] = data["schemas"]
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    pages = [index_page(tools), schemas_page(tools, schemas), not_found_page(tools)]
+    pages = [index_page(data), schemas_page(tools, schemas, data["served_schemas"]), not_found_page(tools)]
     for page in pages:
         target = out / page.file
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -343,10 +409,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=HERE / "_site", help="output directory (default _site)")
     parser.add_argument("--check-only", type=Path, metavar="DIR", help="only check a built site")
+    parser.add_argument("--data", type=Path, help="data file from collect.py (needed to build)")
     args = parser.parse_args()
     out: Path = args.check_only or args.out
     if args.check_only is None:
-        build(out)
+        if args.data is None:
+            parser.error("--data is required to build")
+        build(args.data, out)
     problems = check(out)
     for line in problems:
         print(f"build: {line}", file=sys.stderr)
