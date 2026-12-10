@@ -128,6 +128,19 @@ class CollectTest(unittest.TestCase):
         self.assertEqual((found[0]["id"], found[0]["tools"][0]["release"]), ("pinned", "v1"))
         self.assertNotIn("mark", found[0]["tools"][0])
 
+    def test_markdown_escapes_first_and_only_knows_three_marks(self) -> None:
+        self.assertEqual(
+            build.markdown("<b> `a_*b*` and **bold**, *it* in *.just"),
+            "&lt;b&gt; <code>a_*b*</code> and <strong>bold</strong>, <em>it</em> in *.just",
+        )
+        self.assertEqual(build.plain("`x` & **y**"), "x & y")
+
+    def test_only_a_mark_without_a_tile_gets_a_light_plate(self) -> None:
+        tiled = '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#000"/></svg>'
+        bare = '<svg viewBox="0 0 64 64"><path d="M0 0h8"/></svg>'
+        self.assertNotIn("light-only", build.mark_image({"name": "a", "mark": tiled}))
+        self.assertIn("light-only", build.mark_image({"name": "a", "mark": bare}))
+
     def test_the_vendored_ui_files_are_the_tagged_ones(self) -> None:
         # src/static/manifest.json of evocaslab/ui v0.66.1
         for name, digest in (

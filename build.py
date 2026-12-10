@@ -89,8 +89,69 @@ ICON_OF = {
     "html": "code",
 }
 
-# Header icons: Material Design Icons 7.4.47 (Apache-2.0), the set evocaslab/ui's components draw from; 24 x 24, filled.
-NAV_ICONS = {
+# Header, badge and button icons: Material Design Icons 7.4.47 (Apache-2.0), the set evocaslab/ui's components draw from; 24 x 24, filled.
+MDI = {
+    "release": (
+        "M21.41 11.58L12.41 2.58A2 2 0 0 0 11 2H4A2 2 0 0 0 2 4V11A2 2 0 0 0 2.59 12.42L11.59 21.42A2 2 0 0 0"
+        " 13 22A2 2 0 0 0 14.41 21.41L21.41 14.41A2 2 0 0 0 22 13A2 2 0 0 0 21.41 11.58M13 20L4 11V4H11L20 13"
+        "M6.5 5A1.5 1.5 0 1 1 5 6.5A1.5 1.5 0 0 1 6.5 5Z"
+    ),
+    "docs": (
+        "M19 1L14 6V17L19 12.5V1M21 5V18.5C19.9 18.15 18.7 18 17.5 18C15.8 18 13.35 18.65 12 19.5V6C10.55 4.9"
+        " 8.45 4.5 6.5 4.5C4.55 4.5 2.45 4.9 1 6V20.65C1 20.9 1.25 21.15 1.5 21.15C1.6 21.15 1.65 21.1 1.75 2"
+        "1.1C3.1 20.45 5.05 20 6.5 20C8.45 20 10.55 20.4 12 21.5C13.35 20.65 15.8 20 17.5 20C19.15 20 20.85 2"
+        "0.3 22.25 21.05C22.35 21.1 22.4 21.1 22.5 21.1C22.75 21.1 23 20.85 23 20.6V6C22.4 5.55 21.75 5.25 21"
+        " 5M10 18.41C8.75 18.09 7.5 18 6.5 18C5.44 18 4.18 18.19 3 18.5V7.13C3.91 6.73 5.14 6.5 6.5 6.5C7.86 "
+        "6.5 9.09 6.73 10 7.13V18.41Z"
+    ),
+    "readme": (
+        "M5,3C3.89,3 3,3.89 3,5V19C3,20.11 3.89,21 5,21H19C20.11,21 21,20.11 21,19V5C21,3.89 20.11,3 19,3H5M5"
+        ",5H19V19H5V5M7,7V9H17V7H7M7,11V13H17V11H7M7,15V17H14V15H7Z"
+    ),
+    "passing": (
+        "M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4"
+        " 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"
+    ),
+    "failing": (
+        "M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2C6."
+        "47,2 2,6.47 2,12C2,17.53 6.47,22 12,22C17.53,22 22,17.53 22,12C22,6.47 17.53,2 12,2M14.59,8L12,10.59"
+        "L9.41,8L8,9.41L10.59,12L8,14.59L9.41,16L12,13.41L14.59,16L16,14.59L13.41,12L16,9.41L14.59,8Z"
+    ),
+    "star": (
+        "M12,15.39L8.24,17.66L9.23,13.38L5.91,10.5L10.29,10.13L12,6.09L13.71,10.13L18.09,10.5L14.77,13.38L15."
+        "76,17.66M22,9.24L14.81,8.63L12,2L9.19,8.63L2,9.24L7.45,13.97L5.82,21L12,17.27L18.18,21L16.54,13.97L2"
+        "2,9.24Z"
+    ),
+    "licence": (
+        "M12,3C10.73,3 9.6,3.8 9.18,5H3V7H4.95L2,14C1.53,16 3,17 5.5,17C8,17 9.56,16 9,14L6.05,7H9.17C9.5,7.8"
+        "5 10.15,8.5 11,8.83V20H2V22H22V20H13V8.82C13.85,8.5 14.5,7.85 14.82,7H17.95L15,14C14.53,16 16,17 18."
+        "5,17C21,17 22.56,16 22,14L19.05,7H21V5H14.83C14.4,3.8 13.27,3 12,3M12,5A1,1 0 0,1 13,6A1,1 0 0,1 12,"
+        "7A1,1 0 0,1 11,6A1,1 0 0,1 12,5M5.5,10.25L7,14H4L5.5,10.25M18.5,10.25L20,14H17L18.5,10.25Z"
+    ),
+    "download": (
+        "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"
+    ),
+    "brand": (
+        "M12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2C17.5,2 22,6 22,11A6,6 0 0,1 16,17H14.2C13.9,17 13.7,17.2 13"
+        ".7,17.5C13.7,17.6 13.8,17.7 13.8,17.8C14.2,18.3 14.4,18.9 14.4,19.5C14.5,20.9 13.4,22 12,22M12,4A8,8"
+        " 0 0,0 4,12A8,8 0 0,0 12,20C12.3,20 12.5,19.8 12.5,19.5C12.5,19.3 12.4,19.2 12.4,19.1C12,18.6 11.8,1"
+        "8.1 11.8,17.5C11.8,16.1 12.9,15 14.3,15H16A4,4 0 0,0 20,11C20,7.1 16.4,4 12,4M6.5,10C7.3,10 8,10.7 8"
+        ",11.5C8,12.3 7.3,13 6.5,13C5.7,13 5,12.3 5,11.5C5,10.7 5.7,10 6.5,10M9.5,6C10.3,6 11,6.7 11,7.5C11,8"
+        ".3 10.3,9 9.5,9C8.7,9 8,8.3 8,7.5C8,6.7 8.7,6 9.5,6M14.5,6C15.3,6 16,6.7 16,7.5C16,8.3 15.3,9 14.5,9"
+        "C13.7,9 13,8.3 13,7.5C13,6.7 13.7,6 14.5,6M17.5,10C18.3,10 19,10.7 19,11.5C19,12.3 18.3,13 17.5,13C1"
+        "6.7,13 16,12.3 16,11.5C16,10.7 16.7,10 17.5,10Z"
+    ),
+    "schema": (
+        "M5,3H7V5H5V10A2,2 0 0,1 3,12A2,2 0 0,1 5,14V19H7V21H5C3.93,20.73 3,20.1 3,19V15A2,2 0 0,0 1,13H0V11H"
+        "1A2,2 0 0,0 3,9V5A2,2 0 0,1 5,3M19,3A2,2 0 0,1 21,5V9A2,2 0 0,0 23,11H24V13H23A2,2 0 0,0 21,15V19A2,"
+        "2 0 0,1 19,21H17V19H19V14A2,2 0 0,1 21,12A2,2 0 0,1 19,10V5H17V3H19M12,15A1,1 0 0,1 13,16A1,1 0 0,1 "
+        "12,17A1,1 0 0,1 11,16A1,1 0 0,1 12,15M8,15A1,1 0 0,1 9,16A1,1 0 0,1 8,17A1,1 0 0,1 7,16A1,1 0 0,1 8,"
+        "15M16,15A1,1 0 0,1 17,16A1,1 0 0,1 16,17A1,1 0 0,1 15,16A1,1 0 0,1 16,15Z"
+    ),
+    "install": (
+        "M8 17V15H16V17H8M16 10L12 14L8 10H10.5V7H13.5V10H16M5 3H19C20.11 3 21 3.9 21 5V19C21 20.11 20.11 21 "
+        "19 21H5C3.9 21 3 20.11 3 19V5C3 3.9 3.9 3 5 3M5 5V19H19V5H5Z"
+    ),
     "tools": (
         "M20 8H17V6C17 4.9 16.1 4 15 4H9C7.9 4 7 4.9 7 6V8H4C2.9 8 2 8.9 2 10V20H22V10C22 8.9 21.1 8 20 8M9 6H15V"
         "8H9V6M20 18H4V15H6V16H8V15H16V16H18V15H20V18M18 13V12H16V13H8V12H6V13H4V10H20V13H18Z"
@@ -151,6 +212,30 @@ def day(stamp: str) -> str:
     return f'<time datetime="{esc(stamp)}">{esc(stamp[:10])}</time>'
 
 
+def mdi(key: str) -> str:
+    return f'<svg class="mdi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{MDI[key]}"/></svg>'
+
+
+_CODE = re.compile(r"(`[^`]+`)")
+
+
+def markdown(text: object) -> str:
+    """A small safe subset for short texts: `code`, **bold** and *italic*. Everything is escaped first."""
+    parts = _CODE.split(free(text))
+    for i, part in enumerate(parts):
+        if i % 2:
+            parts[i] = f"<code>{part[1:-1]}</code>"
+        else:
+            part = re.sub(r"\*\*(\S(?:[^*]*\S)?)\*\*", r"<strong>\1</strong>", part)
+            parts[i] = re.sub(r"(?<![\w*])\*(\S(?:[^*]*\S)?)\*(?![\w*])", r"<em>\1</em>", part)
+    return "".join(parts)
+
+
+def plain(text: object) -> str:
+    """The same text without the markers, for the search index, llms.txt and tools.json."""
+    return html.unescape(re.sub(r"<[^>]+>", "", markdown(text)))
+
+
 def https(url: object) -> str | None:
     """An https URL from the data, else None (a value that is not one never reaches an href)."""
     return url if isinstance(url, str) and url.startswith("https://") and '"' not in url else None
@@ -159,8 +244,7 @@ def https(url: object) -> str | None:
 def layout(page: Page) -> str:
     def nav_link(key: str, href: str, label: str) -> str:
         current = ' aria-current="page"' if page.nav == key else ""
-        drawn = f'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{NAV_ICONS[key]}"/></svg>'
-        return f'<li><a href="{href}"{current}>{drawn}{label}</a></li>'
+        return f'<li><a href="{href}"{current}>{mdi(key)}{label}</a></li>'
 
     head_meta = (
         f'<link rel="canonical" href="{HOST}{page.path}">'
@@ -210,29 +294,52 @@ def layout(page: Page) -> str:
 """
 
 
-def chip(css: str, url: str | None, text: str) -> str:
-    """A status label; a link where there is somewhere to go."""
-    inner = f'<a href="{esc(url)}">{esc(text)}</a>' if url else f"<span>{esc(text)}</span>"
-    return f'<li class="{css}">{inner}</li>'
+def badge(key: str, text: str, url: str | None, tip: str, css: str = "") -> str:
+    """One badge style for every status and number: an icon, a few characters and the full sentence as tooltip.
+
+    The tooltip is the accessible name too; a badge with nowhere to go can still be focused or tapped to read it."""
+    shown = f"{mdi(key)}<span>{esc(text)}</span>"
+    named = f'class="badge" aria-label="{free(tip)}" data-tip="{free(tip)}"'
+    inner = f'<a {named} href="{esc(url)}">{shown}</a>' if url else f'<span {named} role="img" tabindex="0">{shown}</span>'
+    return f'<li class="{css}">{inner}</li>' if css else f"<li>{inner}</li>"
 
 
-def status_chips(tool: dict[str, Any]) -> str:
-    """Status line of a card: release and docs state, from the collected facts only."""
-    chips: list[str] = []
+def short(count: int) -> str:
+    """2223 -> 2.2k"""
+    for size, unit in ((1_000_000, "M"), (1_000, "k")):
+        if count >= size:
+            return f"{count / size:.1f}".removesuffix(".0") + unit
+    return str(count)
+
+
+def badges(tool: dict[str, Any]) -> str:
+    """Release, CI and public numbers of a card; a zero or unknown one is not shown."""
+    found: list[str] = []
     release, tag = tool.get("release"), tool.get("tag")
     released = https(tool.get("release_url"))
+    when = str(tool.get("released_at") or "")[:10]
+    on = f" on {when}" if when else ""
     if isinstance(release, str) and release:
-        chips.append(chip("ok", released, f"Released {release}"))
+        found.append(badge("release", release, released, f"Released {release}{on}", "ok"))
     elif isinstance(tag, str) and tag:
-        chips.append(chip("ok", released, f"Tagged {tag}"))
+        found.append(badge("release", tag, released, f"Tagged {tag}{on}", "ok"))
     else:
-        chips.append(chip("pending", None, "No release yet"))
+        found.append(badge("release", "unreleased", None, "No release yet", "pending"))
     repo = https(tool.get("repo"))
-    if guide := https(tool.get("guide")):
-        chips.append(chip("ok", guide, "Docs live"))
-    else:
-        chips.append(chip("pending", f"{repo}#readme" if repo else None, "Docs in the README"))
-    return f'<ul class="status" aria-label="Status">{"".join(chips)}</ul>'
+    if repo and (state := tool.get("ci")) in ("passing", "failing"):
+        found.append(badge(state, "CI", f"{repo}/actions", f"CI {state} on the default branch", state))
+    if repo and (stars := int(tool.get("stars") or 0)):
+        # The repo page, not /stargazers: GitHub answers 404 there to a visitor who is not signed in.
+        found.append(badge("star", short(stars), repo, f"{stars:,} {'star' if stars == 1 else 'stars'} on GitHub"))
+    if licence := str(tool.get("license") or ""):
+        found.append(badge("licence", licence, https(tool.get("license_url")), f"{licence} licence"))
+    for entry in tool.get("downloads") or []:
+        if url := https(entry.get("url")):
+            period = "" if entry["registry"] == "crates.io" else " last month"
+            noun = "download" if entry["count"] == 1 else "downloads"
+            tip = f"{int(entry['count']):,} {noun} on {entry['registry']}{period}"
+            found.append(badge("download", short(int(entry["count"])), url, tip))
+    return f'<ul class="badges" aria-label="Status and numbers">{"".join(found)}</ul>'
 
 
 def icon(tag: str) -> str:
@@ -240,41 +347,39 @@ def icon(tag: str) -> str:
     return f'<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="{path}"/></svg>'
 
 
+_VIEWBOX = re.compile(r'viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ')
+_RECT = re.compile(r"<rect\b[^>]*>")
+
+
+def has_tile(svg: str) -> bool:
+    """True when the mark draws its own background square (at least 80 % of the width)."""
+    box = _VIEWBOX.search(svg)
+    if not box:
+        return False
+    for rect in _RECT.findall(svg):
+        wide = re.search(r'\swidth="([\d.]+)(%?)"', rect)
+        if wide and 'fill="none"' not in rect:
+            full = 100.0 if wide[2] else float(box[1])
+            if float(wide[1]) >= 0.8 * full:
+                return True
+    return False
+
+
 def mark_image(tool: dict[str, Any]) -> str:
     """The tool's mark: the animated one where there is one, the still one under reduced motion."""
     name = esc(tool["name"])
     still = f"/logos/{name}.svg" if tool.get("mark") else "/mark-default.svg"
     shown = f"/logos/{name}-animated.svg" if tool.get("mark_animated") else still
-    # A mark with no dark colours of its own gets a light plate on a dark page (style.css).
+    # A mark with no tile and no dark colours of its own gets a light plate on a dark page (style.css). A tiled mark
+    # must not: the plate's corners show around the tile's.
     svg = str(tool.get("mark_animated") or tool.get("mark") or "")
-    css = "mark" if not svg or "prefers-color-scheme" in svg else "mark light-only"
-    image = f'<img class="{css}" src="{shown}" alt="" width="48" height="48">'
+    plate = bool(svg) and "prefers-color-scheme" not in svg and not has_tile(svg)
+    css = "mark light-only" if plate else "mark"
+    animated = " data-animated" if shown != still else ""
+    image = f'<img class="{css}" src="{shown}" alt="" width="48" height="48"{animated}>'
     if shown == still:
         return image
     return f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="{still}">{image}</picture>'
-
-
-def fact_list(tool: dict[str, Any]) -> str:
-    """Public numbers of a tool; a zero or unknown one is not shown."""
-    facts: list[str] = []
-    repo = https(tool.get("repo"))
-    if repo and (stars := int(tool.get("stars") or 0)):
-        # The repo page, not /stargazers: GitHub answers 404 there to a visitor who is not signed in.
-        facts.append(f'<li><a href="{esc(repo)}">{stars} {"star" if stars == 1 else "stars"}</a></li>')
-    if repo and (state := tool.get("ci")) in ("passing", "failing"):
-        facts.append(f'<li class="{state}"><a href="{esc(repo)}/actions">CI {state}</a></li>')
-    if licence := tool.get("license"):
-        text = f"{esc(licence)} licence"
-        if url := https(tool.get("license_url")):
-            text = f'<a href="{esc(url)}">{text}</a>'
-        facts.append(f"<li>{text}</li>")
-    for entry in tool.get("downloads") or []:
-        if url := https(entry.get("url")):
-            period = "" if entry["registry"] == "crates.io" else " last month"
-            noun = "download" if entry["count"] == 1 else "downloads"
-            text = f"{int(entry['count']):,} {noun} on {entry['registry']}{period}"
-            facts.append(f'<li><a href="{esc(url)}">{esc(text)}</a></li>')
-    return f'\n<ul class="facts" aria-label="Numbers">{"".join(facts)}</ul>' if facts else ""
 
 
 def label(kind: str, value: str) -> str:
@@ -294,12 +399,15 @@ def card_details(tool: dict[str, Any]) -> str:
         )
     if note := str(tool.get("release_note") or ""):
         when = str(tool.get("released_at") or "")
-        parts.append(f"<p><b>{free(tool.get('release') or '')}</b> ({day(when)}): {free(note)}</p>")
+        parts.append(f"<p><b>{free(tool.get('release') or '')}</b> ({day(when)}): {markdown(note)}</p>")
     if not parts:
         return ""
-    head = "Install" if command else "Latest release"
-    head += " and latest release" if command and len(parts) > 1 else ""
-    return f'\n<details class="more"><summary>{head}</summary>\n{"".join(parts)}\n</details>'
+    head = f"{mdi('install')}Install" if command else f"{mdi('release')}What's new"
+    return f'\n<details class="more"><summary class="button">{head}</summary>\n{"".join(parts)}\n</details>'
+
+
+def action(key: str, href: str, text: str, css: str = "") -> str:
+    return f'<a class="button{css}" href="{esc(href)}">{mdi(key)}{text}</a>'
 
 
 def tool_card(tool: dict[str, Any], order: int = 0, starters: tuple[tuple[str, str], ...] = ()) -> str:
@@ -307,24 +415,29 @@ def tool_card(tool: dict[str, Any], order: int = 0, starters: tuple[tuple[str, s
     title = str(tool.get("title") or tool["name"])
     language = str(tool.get("language") or "")
     topics = [str(t) for t in tool.get("tags") or []]
-    links: list[str] = []
+    repo = https(tool.get("repo"))
+    actions: list[str] = []
     if guide := https(tool.get("guide")):
-        links.append(f'<li><a href="{esc(guide)}">Docs</a></li>')
+        actions.append(action("docs", guide, "Docs", " primary"))
+    elif repo:
+        actions.append(action("readme", f"{repo}#readme", "README", " primary"))
+    if repo:
+        actions.append(action("github", repo, "Source"))
+    links: list[str] = []
     if brand := https(tool.get("brand_book")):
-        links.append(f'<li><a href="{esc(brand)}">Brand book</a></li>')
-    count = int(tool.get("schemas") or 0)
-    if count:
+        links.append(f'<li><a href="{esc(brand)}">{mdi("brand")}Brand book</a></li>')
+    if count := int(tool.get("schemas") or 0):
         noun = "schema" if count == 1 else "schemas"
-        links.append(f'<li><a href="/schemas/#{name}">{count} {noun}</a></li>')
-    if repo := https(tool.get("repo")):
-        links.append(f'<li><a href="{esc(repo)}">Source on GitHub</a></li>')
+        links.append(f'<li><a href="/schemas/#{name}">{mdi("schema")}{count} {noun}</a></li>')
+    link_list = f'\n<ul class="links" aria-label="{name} links">{"".join(links)}</ul>' if links else ""
     kinds = [str(k) for k in tool.get("kinds") or []]
     kind_items = "".join(label("kind", k) for k in kinds)
     kind_list = f'\n<ul class="tags" aria-label="Kind">{kind_items}</ul>' if kinds else ""
     tags = (label("lang", language) if language else "") + "".join(label("tag", t) for t in topics)
     tag_list = f'\n<ul class="tags" aria-label="Language and topics">{tags}</ul>' if tags else ""
     repo_name = f'\n<p class="repo-name"><code>{name}</code></p>' if title != tool["name"] else ""
-    searched = " ".join([title, str(tool["name"]), str(tool["description"]), language, *kinds, *topics]).lower()
+    text = str(tool.get("text") or tool["description"])
+    searched = " ".join([title, str(tool["name"]), plain(text), language, *kinds, *topics]).lower()
     starter_items = "".join(label("starter", title_) for _, title_ in starters)
     starter_list = f'\n<ul class="tags" aria-label="Starter pack">{starter_items}</ul>' if starters else ""
     downloads = sum(int(d["count"]) for d in tool.get("downloads") or [])
@@ -339,9 +452,9 @@ data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 <h3 id="{name}-title">{free(title)}</h3>{repo_name}{kind_list}
 </div>
 </div>
-{status_chips(tool)}{fact_list(tool)}
-<p>{free(tool["description"])}</p>
-<ul class="links" aria-label="{name} links">{"".join(links)}</ul>{card_details(tool)}{starter_list}{tag_list}
+{badges(tool)}
+<p>{markdown(text)}</p>
+<div class="actions">{"".join(actions)}{card_details(tool)}</div>{link_list}{starter_list}{tag_list}
 </article>"""
 
 
@@ -382,7 +495,8 @@ def tool_sections(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
         cards: list[str] = []
         for tool in members:
             packs = tuple((p["id"], p["title"]) for p in layout_.get("starter", []) if tool["name"] in p["tools"])
-            cards.append(tool_card(tool, order, packs))
+            text = layout_.get("text", {}).get(tool["name"])
+            cards.append(tool_card({**tool, "text": text}, order, packs))
             order += 1
         out.append(
             f'<section class="group" aria-labelledby="group-{key}">\n<h2 id="group-{key}">{esc(title)}</h2>\n'

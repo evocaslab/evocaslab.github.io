@@ -32,7 +32,9 @@ site at `https://docs.evocaslab.com/<tool>/`.
 - `static/search.js`: search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
   state in `?q=&starter=&kind=&lang=&tag=&sort=`).
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
-  "Other".
+  "Other". `[text]` can replace a tool's GitHub description on its card.
+- Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
+  (Docs or README, Source, Install), and marks that replay on click or mouse hover unless motion is reduced.
 - `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile
   README from it.
 - `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (copy button).

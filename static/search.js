@@ -2,6 +2,35 @@
 // controls are hidden until it runs. State lives in the URL query (?q=&starter=&kind=&lang=&tag=&sort=), so a view can be linked.
 "use strict";
 
+// The animated marks play once; a click on the mark, or the mouse entering its card, plays it again.
+(() => {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let plays = 0;
+  for (const image of document.querySelectorAll(".tool-card img.mark[data-animated]")) {
+    const card = image.closest(".tool-card");
+    const source = image.getAttribute("src");
+    let last = 0;
+    const replay = () => {
+      if (still.matches) return;
+      last = Date.now();
+      plays += 1;
+      image.src = `${source}?play=${plays}`;
+    };
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "replay";
+    button.title = "Replay the animation";
+    button.setAttribute("aria-label", `Replay the ${card.id} animation`);
+    const mark = image.closest("picture") ?? image;
+    mark.replaceWith(button);
+    button.append(mark);
+    button.addEventListener("click", replay);
+    card.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "mouse" && Date.now() - last > 2500) replay();
+    });
+  }
+})();
+
 (() => {
   const finder = document.getElementById("finder");
   const input = document.getElementById("q");
