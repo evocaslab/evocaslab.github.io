@@ -13,6 +13,7 @@ import re
 import tomllib
 import urllib.request
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 # GET <api path> on GitHub (collect.Api) and GET <url> of a package registry: decoded JSON, or None.
@@ -143,20 +144,28 @@ def ours(url: object, repo: str) -> bool:
     )
 
 
-def package_downloads(get: Web, registry: str, package: str, repo: str) -> int | None:
-    """Downloads of one published package: all time on crates.io, the last month on PyPI and npm."""
+def published(get: Web, registry: str, package: str, repo: str) -> dict[str, Any] | None:
+    """The registry's entry of a package, when it exists and names this repository."""
     if registry == "crates.io":
         crate = get(f"https://crates.io/api/v1/crates/{package}")["crate"]
-        return int(crate["downloads"]) if ours(crate.get("repository"), repo) else None
+        return crate if ours(crate.get("repository"), repo) else None
     if registry == "PyPI":
         info = get(f"https://pypi.org/pypi/{package}/json")["info"]
         urls = [info.get("home_page"), *(info.get("project_urls") or {}).values()]
-        if not any(ours(u, repo) for u in urls):
-            return None
-        return int(get(f"https://pypistats.org/api/packages/{package.lower()}/recent")["data"]["last_month"])
+        return info if any(ours(u, repo) for u in urls) else None
     entry = get(f"https://registry.npmjs.org/{package}")
-    if not ours((entry.get("repository") or {}).get("url"), repo):
+    return entry if ours((entry.get("repository") or {}).get("url"), repo) else None
+
+
+def package_downloads(get: Web, registry: str, package: str, repo: str) -> int | None:
+    """Downloads of one published package: all time on crates.io, the last month on PyPI and npm."""
+    entry = published(get, registry, package, repo)
+    if entry is None:
         return None
+    if registry == "crates.io":
+        return int(entry["downloads"])
+    if registry == "PyPI":
+        return int(get(f"https://pypistats.org/api/packages/{package.lower()}/recent")["data"]["last_month"])
     return int(get(f"https://api.npmjs.org/downloads/point/last-month/{package}")["downloads"])
 
 
@@ -227,3 +236,95 @@ def downloads(api: Api, get: Web, base: str, paths: set[str], repo: str) -> list
             )
             entry["count"] += count
     return list(totals.values())
+
+
+_FENCE = re.compile(r"^```(?:bash|sh|shell|console)?[ \t]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+_REGISTRY_COMMANDS = (
+    ("crates.io", re.compile(r"^cargo (?:install|add)(?: --locked)* ([A-Za-z0-9_-]+)$")),
+    ("PyPI", re.compile(r"^(?:uv tool install|pipx install|pip install|uv add) ([A-Za-z0-9_.-]+)$")),
+    ("npm", re.compile(r"^(?:npm install|npm i|pnpm add)(?: -g)? ((?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+)$")),
+)
+_GIT_COMMAND = re.compile(r"^(?:cargo (?:install|add)|uv tool install|pipx install|uv add|npm install|pnpm add) ")
+
+
+def install_section(readme: str) -> str:
+    """The text under the README's "Install" heading, up to the next heading of the same or a higher level."""
+    found = re.search(r"^(##+)[^\n]*\binstall[^\n]*$", readme, re.MULTILINE | re.IGNORECASE)
+    if not found:
+        return ""
+    rest = readme[found.end() :]
+    fenced = False
+    taken: list[str] = []
+    for line in rest.split("\n"):
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced and re.match(rf"^#{{1,{len(found.group(1))}}} ", line):
+            break
+        taken.append(line)
+    return "\n".join(taken)
+
+
+def install_command(get: Web, readme: str, name: str) -> str | None:
+    """The first command of the README's install section that can be proven: a git source naming this repository, or a
+    registry package that exists and names it. A command for a package that is not published is never shown."""
+    names_repo = re.compile(rf"(?:github:|github\.com/){OWNERS}/{re.escape(name)}(?![A-Za-z0-9_-]|\.[A-Za-z0-9])", re.I)
+    for block in _FENCE.findall(install_section(readme)):
+        for raw in block.split("\n"):
+            line = re.sub(r"\s+#.*$", "", raw.strip().removeprefix("$ ")).strip()
+            if _GIT_COMMAND.match(line) and names_repo.search(line):
+                return line
+            for registry, command in _REGISTRY_COMMANDS:
+                if (m := command.match(line)) and quiet(lambda: published(get, registry, m.group(1), name)):
+                    return line
+    return None
+
+
+# Lines that tell a reader nothing: housekeeping commits and pointers to somewhere else.
+_NOISE = re.compile(r"^((chore|ci|docs|backlog|test|build|style|refactor)(\([^)]*\))?!?:|see\b|\**full changelog)", re.I)
+_BULLET = re.compile(r"^(?:[-*+]|\d+\.) +")
+
+
+def release_note(body: str, skip: re.Pattern[str]) -> str | None:
+    """The first sentence or item of a release's notes that says something, as plain text."""
+    body = re.sub(r"<!--.*?-->|^```.*?^```", "", body.replace("\r", ""), flags=re.DOTALL | re.MULTILINE)
+    # A paragraph or list item may be wrapped over several lines: join them first.
+    items: list[str] = []
+    joined = False
+    for raw in body.split("\n"):
+        line = raw.strip()
+        if not line or line.startswith(("#", "|", "<", "---")):
+            joined = False
+        elif joined and not _BULLET.match(line):
+            items[-1] += f" {line}"
+        else:
+            items.append(line)
+            joined = True
+    for item in items:
+        line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", _BULLET.sub("", item))
+        line = re.sub(r"\s*\((?:[RB]-|#|[a-z]+#|[0-9a-f]{7,40}\))[^()]*\)?", "", line.replace("**", "").replace("`", ""))
+        line = line.strip()
+        if not line or _NOISE.match(line) or skip.search(line):
+            continue
+        return line if len(line) <= 160 else line[:157].rsplit(" ", 1)[0] + "..."
+    return None
+
+
+WEEKS = 12
+
+
+def activity(now: datetime, commits: list[str], releases: list[str]) -> dict[str, Any]:
+    """Commits and releases per week for the last WEEKS weeks (oldest first), and the 30-day commit count."""
+
+    def ages(stamps: list[str]) -> list[int]:
+        return [(now - datetime.fromisoformat(s.replace("Z", "+00:00"))).days for s in stamps]
+
+    committed, released = ages(commits), ages(releases)
+    weeks = [
+        {
+            "start": (now - timedelta(days=7 * back + 6)).strftime("%Y-%m-%d"),
+            "commits": sum(1 for age in committed if max(age, 0) // 7 == back),
+            "releases": sum(1 for age in released if max(age, 0) // 7 == back),
+        }
+        for back in reversed(range(WEEKS))
+    ]
+    return {"weeks": weeks, "commits_30d": sum(1 for age in committed if age < 30), "releases_total": len(releases)}

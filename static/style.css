@@ -126,6 +126,19 @@ main,
   font-size: 1.1rem;
 }
 
+/* evocaslab/ui's static layer (vendor/ui.css) reads these; the colours stay EvoCASLab's. */
+:root {
+  --ui-primary: var(--link);
+  --ui-on-primary: var(--bg);
+  --ui-border-strong: var(--muted);
+  --ui-control-radius: 6px;
+}
+
+.group > h2 {
+  font-size: 1.15rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
 .tools {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
@@ -139,7 +152,7 @@ main,
   padding: 1rem 1.25rem;
 }
 
-.tool-card h2 {
+.tool-card h3 {
   margin: 0 0 0.5rem;
   line-height: 1.25;
   font-size: 1.3rem;
@@ -229,7 +242,7 @@ td {
   margin-bottom: 0.5rem;
 }
 
-.card-head h2 {
+.card-head h3 {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -343,6 +356,99 @@ kbd {
   border-radius: 4px;
   padding: 0 0.3rem;
   font-size: 0.85em;
+}
+
+.counters,
+.starter ul {
+  list-style: none;
+  padding: 0;
+}
+
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  color: var(--muted);
+}
+
+.counters b {
+  display: block;
+  color: var(--fg);
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.counters a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.starter h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.25rem;
+}
+
+.starter ul {
+  margin-top: 0;
+}
+
+.sort select {
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  font: inherit;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+}
+
+.more summary {
+  margin-top: 0.5rem;
+  cursor: pointer;
+}
+
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.install code {
+  flex: 1 1 12rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.charts figure {
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+}
+
+.chart .bar,
+.chart .none {
+  fill: var(--link);
+}
+
+.chart line {
+  stroke: var(--line);
+}
+
+.chart text {
+  fill: var(--muted);
+  font-size: 12px;
 }
 
 .site-footer {

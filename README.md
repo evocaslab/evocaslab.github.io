@@ -15,7 +15,7 @@ site at `https://docs.evocaslab.com/<tool>/`.
   library, app, action) comes from `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none.
 - `build.py`: builds `_site/` (`index.html`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`,
   `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
-  `rel=canonical`, no script but the front page's `/search.js`, no inline style, no third-party resource, and no mark
+  `rel=canonical`, no script but the front page's `/vendor/ui.js` and `/search.js`, no inline style, no third-party resource, and no mark
   that could run script or load anything). Standard library only. Locally, from the real
   data:
 
@@ -29,7 +29,11 @@ site at `https://docs.evocaslab.com/<tool>/`.
 
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
 - `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
-- `static/search.js`: search and the kind, language and topic filters (`/` focuses, `Esc` clears, state in `?q=&kind=&lang=&tag=`).
+- `static/search.js`: search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
+  state in `?q=&starter=&kind=&lang=&tag=&sort=`).
+- `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
+  "Other".
+- `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (copy button).
   Without it the page is complete and the controls are hidden.
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the
   brand kit of [evocaslab/site](https://evocaslab.com).

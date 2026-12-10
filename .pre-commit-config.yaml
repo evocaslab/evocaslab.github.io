@@ -9,6 +9,7 @@ repos:
       - id: check-merge-conflict
       - id: check-json
       - id: check-yaml
+      - id: check-toml
       - id: end-of-file-fixer
         # GitHub writes CNAME without a final newline.
         exclude: ^CNAME$
