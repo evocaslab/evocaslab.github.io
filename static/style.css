@@ -282,6 +282,18 @@ td {
   color: var(--fail);
 }
 
+.site-header nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.site-header nav svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentcolor;
+}
+
 .icon {
   width: 0.9em;
   height: 0.9em;
