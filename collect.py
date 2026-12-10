@@ -24,7 +24,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -116,12 +116,26 @@ def highest_version(tags: list[dict[str, Any]]) -> str | None:
     return max(found)[1] if found else None
 
 
+def paged(api: Api, path: str, pages: int = 10) -> list[dict[str, Any]]:
+    """Every item of a listing, up to PAGES pages of 100."""
+    items: list[dict[str, Any]] = []
+    for page in range(1, pages + 1):
+        batch = api(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}") or []
+        items.extend(batch)
+        if len(batch) < 100:
+            break
+    return items
+
+
 def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _url: None) -> dict[str, Any]:
     tools: list[dict[str, Any]] = []
     schemas: list[dict[str, str]] = []
     served_schemas: list[dict[str, str]] = []
     releases: list[dict[str, str]] = []
     changes: list[dict[str, str]] = []
+    committed: list[str] = []
+    released: list[str] = []
+    since = (now - timedelta(weeks=details.WEEKS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     for repo in public_repos(api):
         name = repo["name"]
         base = f"repos/{ORG}/{name}"
@@ -131,13 +145,17 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
         if guide and not probe(guide):
             guide = None
 
-        published = [
-            r for r in api(f"{base}/releases?per_page=10") or [] if not r["draft"] and not r["prerelease"]
-        ]
+        published = [r for r in paged(api, f"{base}/releases") if not r["draft"] and not r["prerelease"]]
         published.sort(key=lambda r: r["published_at"], reverse=True)
         releases += [
             {"tool": name, "tag": r["tag_name"], "date": r["published_at"], "url": r["html_url"]}
             for r in published[:RELEASES_PER_TOOL]
+        ]
+        released += [r["published_at"] for r in published]
+        committed += [
+            c["commit"]["committer"]["date"]
+            for c in paged(api, f"{base}/commits?since={since}")
+            if len(c["parents"]) <= 1
         ]
         release = published[0]["tag_name"] if published else None
         tag = None if release else highest_version(api(f"{base}/tags?per_page=100") or [])
@@ -173,7 +191,8 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
             ]
 
         taken = 0
-        for commit in api(f"{base}/commits?per_page=50") or []:
+        recent = api(f"{base}/commits?per_page=50") or []
+        for commit in recent:
             if len(commit["parents"]) > 1:
                 continue
             if subject := change_subject(commit["commit"]["message"]):
@@ -190,6 +209,8 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                     break
 
         brand = api(f"{base}/contents/docs/brand.md")
+        readme = (details.text_of(api, base, "README.md") if "README.md" in paths else None) or ""
+        note = details.release_note(published[0].get("body") or "", _INTERNAL) if published else None
         mark, mark_animated = details.mark(api, base, paths)
         licence = (repo.get("license") or {}).get("spdx_id")
         tools.append(
@@ -214,6 +235,10 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                 "guide": guide,
                 "brand_book": brand["html_url"] if brand else None,
                 "release": release,
+                "released_at": published[0]["published_at"] if published else None,
+                "release_note": note,
+                "active_at": recent[0]["commit"]["committer"]["date"] if recent else None,
+                "install": details.install_command(get, readme, name),
                 "tag": tag,
                 "schemas": len(found),
                 "tags": repo.get("topics") or [],
@@ -224,6 +249,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
         "tools": tools,
         "schemas": schemas,
         "served_schemas": served_schemas,
+        "activity": details.activity(now, committed, released),
         "releases": sorted(releases, key=lambda r: r["date"], reverse=True)[:RELEASES],
         "changes": sorted(changes, key=lambda c: c["date"], reverse=True)[:CHANGES],
     }

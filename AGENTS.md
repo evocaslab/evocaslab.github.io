@@ -2,8 +2,9 @@
 
 The source of the organisation's GitHub Pages site. Everything here is public: no private repo, person, host or secret.
 Read `README.md`; `just q-check` must pass before a change lands. `collect.py` reads public repositories only, plus the
-public package registries for download counts (R-2612101738-12dc); never add a hand-kept list or data from anywhere
-else.
+public package registries for download counts (R-2612101738-12dc); never add data from anywhere else. The one
+hand-kept file is `site.toml` (R-2612101754-1a3a): groups, pins and order only; a tool never needs an entry to be
+listed.
 
 ## Development flow
 

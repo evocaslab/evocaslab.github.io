@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
 from typing import Any
 
 import build
@@ -90,6 +92,43 @@ class CollectTest(unittest.TestCase):
             "<style>@import 'a.css';</style>",
         ):
             self.assertIsNotNone(build.svg_problem(svg.format(bad)), bad)
+
+    def test_an_install_command_is_shown_only_when_it_can_be_proven(self) -> None:
+        def get(url: str) -> Any:
+            if url.endswith("/mine"):
+                return {"crate": {"repository": "https://github.com/evocaslab/tool"}}
+            raise OSError("not published")
+
+        readme = "# x\n## Install\n```bash\ncargo install ghost\ncargo install --locked mine  # note\n```\n"
+        self.assertEqual(details.install_command(get, readme, "tool"), "cargo install --locked mine")
+        git = "## Install\n```\npnpm add github:evocaslab/tool#v1\n```\n"
+        self.assertEqual(details.install_command(get, git, "tool"), "pnpm add github:evocaslab/tool#v1")
+        self.assertIsNone(details.install_command(get, git, "too"))
+        self.assertIsNone(details.install_command(get, "## Usage\n```\ncargo install mine\n```\n", "tool"))
+
+    def test_release_note_and_weeks(self) -> None:
+        body = "## What's changed\n\n- **New:** a [thing](https://x) (#4)\n"
+        self.assertEqual(details.release_note(body, collect._INTERNAL), "New: a thing")
+        self.assertIsNone(details.release_note("**Full Changelog**: https://x", collect._INTERNAL))
+        week = details.activity(datetime(2026, 3, 1, tzinfo=UTC), ["2026-02-28T00:00:00Z", "2026-01-01T00:00:00Z"], [])
+        self.assertEqual((week["commits_30d"], week["weeks"][-1]["commits"], len(week["weeks"])), (1, 1, 12))
+
+    def test_every_tool_appears_once_and_unlisted_ones_under_other(self) -> None:
+        layout = {"pinned": ["b"], "group": [{"id": "g", "title": "G", "tools": ["a", "b", "gone"]}]}
+        found = build.sections([{"name": n} for n in ("a", "b", "c")], layout)
+        self.assertEqual(
+            [(key, [t["name"] for t in tools]) for key, _, tools in found],
+            [("pinned", ["b"]), ("g", ["a"]), ("other", ["c"])],
+        )
+
+    def test_the_vendored_ui_files_are_the_tagged_ones(self) -> None:
+        # src/static/manifest.json of evocaslab/ui v0.66.1
+        for name, digest in (
+            ("ui.js", "8e82577f5f6f987e9917cbd6d05e8a0ede3b9f8e3c96dcc728af96e10427318e"),
+            ("ui.css", "e64132243a6d9046b9aff8e5cfcd8b134f0aa7e5ad4b8eace5997cf3f595cb53"),
+        ):
+            data = (Path(__file__).parent / "static" / "vendor" / name).read_bytes()
+            self.assertEqual(sha256(data).hexdigest(), digest, name)
 
 
 if __name__ == "__main__":

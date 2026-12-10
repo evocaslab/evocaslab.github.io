@@ -13,11 +13,12 @@ Standard library only, no network.
 
 Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
 indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
-check fails on a page without them, on any <script> other than the front page's /search.js, on a <style> element, a
+check fails on a page without them, on any <script> other than the front page's /vendor/ui.js and /search.js, on a <style> element, a
 style= attribute or an event handler, on a resource (src=, srcset=, <link href=) that is not served from this site, and
 on a copied mark (logos/*.svg) that could run script or load anything.
 
-search.js is progressive enhancement: the page is complete without it, and its controls stay hidden.
+Both scripts are progressive enhancement: the page is complete without them, and their controls stay hidden. How the
+cards are grouped, pinned and ordered is in site.toml.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ import json
 import re
 import shutil
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -45,8 +47,18 @@ CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
     "upgrade-insecure-requests"
 )
-STATIC = ("style.css", "search.js", "mark-default.svg", "favicon.svg", "favicon.ico")
-SCRIPT = '<script src="/search.js" defer></script>'
+# vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): the copy button.
+STATIC = ("vendor/ui.css", "style.css", "vendor/ui.js", "search.js", "mark-default.svg", "favicon.svg", "favicon.ico")
+# The only scripts a page may load, and only the front page.
+SCRIPT = '<script src="/vendor/ui.js" defer></script>\n<script src="/search.js" defer></script>'
+SORTS = (
+    ("curated", "Curated"),
+    ("name", "Name"),
+    ("released", "Latest release"),
+    ("active", "Recent activity"),
+    ("stars", "Stars"),
+    ("downloads", "Downloads"),
+)
 
 # Line icons for tags, drawn on a 16 x 16 grid; a tag without one gets "tag".
 ICONS = {
@@ -87,7 +99,7 @@ class Page:
     body: str
     nav: str | None = None  # which nav entry is current
     index: bool = True  # false: noindex, no canonical, not in the sitemap
-    script: bool = False  # true: loads /search.js
+    script: bool = False  # true: loads the scripts in SCRIPT
 
 
 def esc(text: object) -> str:
@@ -131,6 +143,7 @@ def layout(page: Page) -> str:
 <meta name="description" content="{esc(page.description)}">
 {head_meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/ui.css">
 <link rel="stylesheet" href="/style.css">{script}
 </head>
 <body>
@@ -232,7 +245,27 @@ def label(kind: str, value: str) -> str:
     return f'<li data-filter="{kind}" data-value="{free(value)}">{icon(value)}{esc(value)}</li>'
 
 
-def tool_card(tool: dict[str, Any]) -> str:
+def card_details(tool: dict[str, Any]) -> str:
+    """Install command and the latest release's first line, folded; the copy button is evocaslab/ui's ui-copy."""
+    parts: list[str] = []
+    if command := str(tool.get("install") or ""):
+        parts.append(
+            f'<p class="install"><code>{free(command)}</code>\n<ui-copy data-text="{free(command)}">'
+            '<button type="button"><span data-when="idle">Copy</span>'
+            '<span data-when="copied" role="status">Copied</span>'
+            '<span data-when="failed" role="status">Copy failed</span></button></ui-copy></p>'
+        )
+    if note := str(tool.get("release_note") or ""):
+        when = str(tool.get("released_at") or "")
+        parts.append(f"<p><b>{free(tool.get('release') or '')}</b> ({day(when)}): {free(note)}</p>")
+    if not parts:
+        return ""
+    head = "Install" if command else "Latest release"
+    head += " and latest release" if command and len(parts) > 1 else ""
+    return f'\n<details class="more"><summary>{head}</summary>\n{"".join(parts)}\n</details>'
+
+
+def tool_card(tool: dict[str, Any], order: int = 0, starters: tuple[tuple[str, str], ...] = ()) -> str:
     name = esc(tool["name"])
     title = str(tool.get("title") or tool["name"])
     language = str(tool.get("language") or "")
@@ -255,17 +288,23 @@ def tool_card(tool: dict[str, Any]) -> str:
     tag_list = f'\n<ul class="tags" aria-label="Language and topics">{tags}</ul>' if tags else ""
     repo_name = f'\n<p class="repo-name"><code>{name}</code></p>' if title != tool["name"] else ""
     searched = " ".join([title, str(tool["name"]), str(tool["description"]), language, *kinds, *topics]).lower()
+    starter_items = "".join(label("starter", title_) for _, title_ in starters)
+    starter_list = f'\n<ul class="tags" aria-label="Starter pack">{starter_items}</ul>' if starters else ""
+    downloads = sum(int(d["count"]) for d in tool.get("downloads") or [])
     return f"""<article class="tool-card" id="{name}" aria-labelledby="{name}-title" data-search="{free(searched)}"
-data-kind="{free(" ".join(kinds))}" data-lang="{free(language)}" data-tags="{free(" ".join(topics))}">
+data-kind="{free(" ".join(kinds))}" data-lang="{free(language)}" data-tags="{free(" ".join(topics))}"
+data-starter="{free("|".join(t for _, t in starters))}" data-order="{order}" data-name="{free(title.lower())}"
+data-released="{free(tool.get("released_at") or "")}" data-active="{free(tool.get("active_at") or "")}"
+data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 <div class="card-head">
 {mark_image(tool)}
 <div>
-<h2 id="{name}-title">{free(title)}</h2>{repo_name}{kind_list}
+<h3 id="{name}-title">{free(title)}</h3>{repo_name}{kind_list}
 </div>
 </div>
 {status_chips(tool)}{fact_list(tool)}
 <p>{free(tool["description"])}</p>
-<ul class="links" aria-label="{name} links">{"".join(links)}</ul>{tag_list}
+<ul class="links" aria-label="{name} links">{"".join(links)}</ul>{card_details(tool)}{starter_list}{tag_list}
 </article>"""
 
 
@@ -280,17 +319,142 @@ def filter_group(kind: str, legend: str, values: list[str]) -> str:
     return f'\n<fieldset><legend>{legend}</legend>{buttons}</fieldset>'
 
 
-def finder(tools: list[dict[str, Any]]) -> str:
+def load_layout(path: Path) -> dict[str, Any]:
+    """site.toml: pinned names, groups in order and starter packs."""
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def sections(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> list[tuple[str, str, list[dict[str, Any]]]]:
+    """(id, title, tools) in page order: pinned, the groups, then whatever no group lists. Each tool appears once."""
+    left = {t["name"]: t for t in tools}
+    found: list[tuple[str, str, list[dict[str, Any]]]] = []
+    pinned = {"id": "pinned", "title": "Pinned", "tools": layout_.get("pinned", [])}
+    for group in [pinned, *layout_.get("group", [])]:
+        members = [left.pop(name) for name in group["tools"] if name in left]
+        if members:
+            found.append((group["id"], group["title"], members))
+    if left:
+        found.append(("other", "Other", list(left.values())))
+    return found
+
+
+def tool_sections(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
+    out: list[str] = []
+    order = 0
+    for key, title, members in sections(tools, layout_):
+        cards: list[str] = []
+        for tool in members:
+            packs = tuple((p["id"], p["title"]) for p in layout_.get("starter", []) if tool["name"] in p["tools"])
+            cards.append(tool_card(tool, order, packs))
+            order += 1
+        out.append(
+            f'<section class="group" aria-labelledby="group-{key}">\n<h2 id="group-{key}">{esc(title)}</h2>\n'
+            f'<div class="tools">\n{chr(10).join(cards)}\n</div>\n</section>'
+        )
+    return "\n".join(out) or "<p>No public tool yet.</p>"
+
+
+def starter_packs(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
+    known = {t["name"]: str(t.get("title") or t["name"]) for t in tools}
+    rows: list[str] = []
+    for pack in layout_.get("starter", []):
+        links = ", ".join(f'<a href="#{esc(n)}">{free(known[n])}</a>' for n in pack["tools"] if n in known)
+        if links:
+            rows.append(f"<li><b>{esc(pack['title'])}:</b> {links}</li>")
+    if not rows:
+        return ""
+    return (
+        '\n<section class="starter" aria-labelledby="starter">\n<h2 id="starter">Starter packs</h2>\n'
+        f'<ul>\n{chr(10).join(rows)}\n</ul>\n</section>'
+    )
+
+
+def counters(tools: list[dict[str, Any]], activity: dict[str, Any] | None) -> str:
+    numbers = [(len(tools), "projects", None)]
+    if activity:
+        numbers.append((activity["releases_total"], "releases", "#activity"))
+        numbers.append((activity["commits_30d"], "commits in 30 days", "#activity"))
+    items = "".join(
+        f'<li><a href="{url}"><b>{n:,}</b> {text}</a></li>' if url else f"<li><b>{n:,}</b> {text}</li>"
+        for n, text, url in numbers
+    )
+    return f'<ul class="counters" aria-label="In numbers">{items}</ul>'
+
+
+def bar_chart(weeks: list[dict[str, Any]], key: str, title: str) -> str:
+    """One series per chart and one axis: a bar per week, its value in a tooltip, the peak and the last one labelled."""
+    values = [int(w[key]) for w in weeks]
+    top = max(values) or 1
+    width, base, tall = 360, 112, 92
+    step = width / len(values)
+    bars: list[str] = []
+    for i, (week, value) in enumerate(zip(weeks, values, strict=True)):
+        x, w = i * step + 1, step - 2
+        h = max(value * tall / top, 2) if value else 0
+        tip = f"<title>Week from {esc(week['start'])}: {value} {key}</title>"
+        r = min(4.0, h, w / 2)
+        if h:
+            bars.append(
+                f'<path class="bar" d="M{x:.1f} {base}v{r - h:.1f}q0 {-r:.1f} {r:.1f} {-r:.1f}h{w - 2 * r:.1f}'
+                f'q{r:.1f} 0 {r:.1f} {r:.1f}v{h - r:.1f}z">{tip}</path>'
+            )
+        else:
+            bars.append(f'<rect class="none" x="{x:.1f}" y="{base - 1}" width="{w:.1f}" height="1">{tip}</rect>')
+        if value and (i == values.index(max(values)) or i == len(values) - 1):
+            bars.append(f'<text x="{x + w / 2:.1f}" y="{base - h - 5:.1f}" text-anchor="middle">{value}</text>')
+    peak = weeks[values.index(max(values))]["start"]
+    summary = (
+        f"{title} over {len(values)} weeks: {sum(values)} in total, at most {max(values)} in the week from {peak}, "
+        f"{values[-1]} in the last 7 days."
+    )
+    return (
+        f'<figure><figcaption>{title}</figcaption>\n'
+        f'<svg class="chart" viewBox="0 0 {width} 132" role="img" aria-label="{esc(summary)}">'
+        f'<line x1="0" y1="{base}" x2="{width}" y2="{base}"/>{"".join(bars)}'
+        f'<text x="0" y="128">{esc(weeks[0]["start"])}</text>'
+        f'<text x="{width}" y="128" text-anchor="end">{esc(weeks[-1]["start"])}</text></svg>\n</figure>'
+    )
+
+
+def activity_section(activity: dict[str, Any] | None) -> str:
+    if not activity:
+        return ""
+    weeks = activity["weeks"]
+    rows = "".join(
+        f'<tr><td>{day(w["start"])}</td><td>{w["commits"]}</td><td>{w["releases"]}</td></tr>' for w in weeks
+    )
+    return f"""
+<section aria-labelledby="activity">
+<h2 id="activity">Activity, last {len(weeks)} weeks</h2>
+<p class="empty">All public repositories; merge commits not counted.</p>
+<div class="charts">
+{bar_chart(weeks, "commits", "Commits per week")}
+{bar_chart(weeks, "releases", "Releases per week")}
+</div>
+<details><summary>Data table</summary>
+<table>
+<thead><tr><th scope="col">Week from</th><th scope="col">Commits</th><th scope="col">Releases</th></tr></thead>
+<tbody>{rows}</tbody>
+</table>
+</details>
+</section>"""
+
+
+def finder(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
     """Search and filter controls; hidden until search.js shows them."""
     kinds = sorted({str(k) for t in tools for k in t.get("kinds") or []})
     languages = sorted({str(t["language"]) for t in tools if t.get("language")})
     topics = sorted({str(tag) for t in tools for tag in t.get("tags") or []})
+    names = {t["name"] for t in tools}
+    packs = [p["title"] for p in layout_.get("starter", []) if names & set(p["tools"])]
+    options = "".join(f'<option value="{key}">{text}</option>' for key, text in SORTS)
     return f"""<div class="finder" id="finder" role="search" aria-label="Find a tool" hidden>
 <p><label for="q">Search tools</label>
 <input id="q" type="search" autocomplete="off" spellcheck="false" aria-describedby="keys" aria-keyshortcuts="/">
 <span class="hint" id="keys">Press <kbd>/</kbd> to search, <kbd>Esc</kbd> to clear.</span></p>
+<p class="sort"><label for="sort">Sort</label> <select id="sort">{options}</select></p>
 <details id="filters">
-<summary>Filters</summary>{filter_group("kind", "Kind", kinds)}{filter_group("lang", "Language", languages)}{
+<summary>Filters</summary>{filter_group("starter", "Starter pack", packs)}{filter_group("kind", "Kind", kinds)}{filter_group("lang", "Language", languages)}{
     filter_group("tag", "Topic", topics)}
 </details>
 <p class="result"><span id="count" role="status"></span>
@@ -332,20 +496,20 @@ def change_list(changes: list[dict[str, str]]) -> str:
 </section>"""
 
 
-def index_page(data: dict[str, Any]) -> Page:
+def index_page(data: dict[str, Any], layout_: dict[str, Any]) -> Page:
     tools = data["tools"]
     generated = data["generated"]
     updated = f'<time datetime="{esc(generated)}">{esc(generated[:10])} {esc(generated[11:16])} UTC</time>'
-    cards ="\n".join(tool_card(t) for t in tools) or "<p>No public tool yet.</p>"
     body = f"""<h1>{BRAND} docs</h1>
 <p class="lead">Guides, brand books and file-format schemas for the open-source tools of
 <a href="{LAB}">{BRAND}</a>. Each tool's own docs live at <code>docs.evocaslab.com/&lt;tool&gt;/</code>.</p>
 <p class="empty">Updated {updated} from public GitHub data; rebuilt every six hours.
 See <a href="#releases">latest releases</a> and <a href="#changes">recent changes</a>.</p>
-{finder(tools)}
-<section class="tools" aria-label="Tools">
-{cards}
-</section>{release_list(data["releases"])}{change_list(data["changes"])}"""
+{counters(tools, data.get("activity"))}{starter_packs(tools, layout_)}
+{finder(tools, layout_)}
+<div id="tools">
+{tool_sections(tools, layout_)}
+</div>{activity_section(data.get("activity"))}{release_list(data["releases"])}{change_list(data["changes"])}"""
     return Page("/", "index.html", f"{BRAND} docs", f"Docs for the {BRAND} public tools.", body, nav="tools", script=True)
 
 
@@ -487,11 +651,12 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    pages = [index_page(data), schemas_page(tools, schemas, data["served_schemas"]), not_found_page(tools)]
+    pages = [index_page(data, load_layout(HERE / "site.toml")), schemas_page(tools, schemas, data["served_schemas"]), not_found_page(tools)]
     for page in pages:
         target = out / page.file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(layout(page), encoding="utf-8")
+    (out / "vendor").mkdir()
     for name in STATIC:
         shutil.copy(HERE / "static" / name, out / name)
     shutil.copy(HERE / "CNAME", out / "CNAME")

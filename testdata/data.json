@@ -19,6 +19,10 @@
       "guide": "https://docs.evocaslab.com/example/",
       "brand_book": null,
       "release": "v1.0.0",
+      "released_at": "2026-01-01T00:00:00Z",
+      "release_note": "First release.",
+      "active_at": "2026-01-02T00:00:00Z",
+      "install": "cargo install --locked example",
       "tag": null,
       "schemas": 1,
       "tags": ["cli"]
@@ -40,6 +44,14 @@
       "url": "https://docs.evocaslab.com/example/schemas/config.schema.json"
     }
   ],
+  "activity": {
+    "weeks": [
+      {"start": "2025-12-20", "commits": 0, "releases": 0},
+      {"start": "2025-12-27", "commits": 7, "releases": 1}
+    ],
+    "commits_30d": 7,
+    "releases_total": 1
+  },
   "releases": [
     {
       "tool": "example",

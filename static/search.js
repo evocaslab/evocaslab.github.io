@@ -1,5 +1,5 @@
-// Search and filters over the tool cards. Progressive enhancement: the page is complete without this file, and the
-// controls are hidden until it runs. State lives in the URL query (?q=&kind=&lang=&tag=), so a view can be linked.
+// Search, filters and sort over the tool cards. Progressive enhancement: the page is complete without this file, and the
+// controls are hidden until it runs. State lives in the URL query (?q=&starter=&kind=&lang=&tag=&sort=), so a view can be linked.
 "use strict";
 
 (() => {
@@ -11,6 +11,8 @@
   if (!finder || !input || !count || !clear || !none) return;
 
   const cards = [...document.querySelectorAll(".tool-card")];
+  const groups = [...document.querySelectorAll(".group")];
+  const sort = document.getElementById("sort");
   const filters = document.getElementById("filters");
 
   // The labels on the cards become buttons that filter by them; without this file they stay plain text.
@@ -24,15 +26,33 @@
   }
 
   const buttons = [...document.querySelectorAll("button[data-filter]")];
-  const chosen = { kind: "", lang: "", tag: "" };
+  const chosen = { starter: "", kind: "", lang: "", tag: "" };
 
   const known = (kind, value) => buttons.some((b) => b.dataset.filter === kind && b.dataset.value === value);
 
   const matches = (card, words) =>
     words.every((word) => card.dataset.search.includes(word)) &&
+    (!chosen.starter || card.dataset.starter.split("|").includes(chosen.starter)) &&
     (!chosen.kind || card.dataset.kind.split(" ").includes(chosen.kind)) &&
     (!chosen.lang || card.dataset.lang === chosen.lang) &&
     (!chosen.tag || card.dataset.tags.split(" ").includes(chosen.tag));
+
+  // Text sorts A to Z, dates newest first, numbers largest first; ties keep the curated order.
+  const compare = (key) => (a, b) => {
+    const curated = Number(a.dataset.order) - Number(b.dataset.order);
+    if (key === "name") return a.dataset.name.localeCompare(b.dataset.name) || curated;
+    if (key === "released" || key === "active") return b.dataset[key].localeCompare(a.dataset[key]) || curated;
+    if (key === "stars" || key === "downloads") return Number(b.dataset[key]) - Number(a.dataset[key]) || curated;
+    return curated;
+  };
+
+  // Cards are sorted inside their group, so pinned ones stay on top.
+  const arrange = () => {
+    for (const group of groups) {
+      const list = group.querySelector(".tools");
+      list.append(...[...list.children].sort(compare(sort?.value ?? "curated")));
+    }
+  };
 
   const apply = () => {
     const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -41,10 +61,11 @@
       card.hidden = !matches(card, words);
       if (!card.hidden) shown += 1;
     }
+    for (const group of groups) group.hidden = !group.querySelector(".tool-card:not([hidden])");
     for (const button of buttons) {
       button.setAttribute("aria-pressed", String(chosen[button.dataset.filter] === button.dataset.value));
     }
-    const active = Boolean(input.value || chosen.kind || chosen.lang || chosen.tag);
+    const active = Boolean(input.value || Object.values(chosen).some(Boolean));
     count.textContent = active ? `${shown} of ${cards.length} tools` : `${cards.length} tools`;
     clear.hidden = !active;
     none.hidden = shown > 0;
@@ -52,7 +73,8 @@
 
   const remember = () => {
     const url = new URL(window.location.href);
-    for (const [key, value] of Object.entries({ q: input.value, ...chosen })) {
+    const order = sort && sort.value !== "curated" ? sort.value : "";
+    for (const [key, value] of Object.entries({ q: input.value, ...chosen, sort: order })) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
@@ -66,14 +88,17 @@
       const value = query.get(kind) ?? "";
       chosen[kind] = known(kind, value) ? value : "";
     }
+    if (sort) {
+      const value = query.get("sort") ?? "";
+      sort.value = [...sort.options].some((o) => o.value === value) ? value : "curated";
+      arrange();
+    }
     apply();
   };
 
   const reset = () => {
     input.value = "";
-    chosen.kind = "";
-    chosen.lang = "";
-    chosen.tag = "";
+    for (const kind of Object.keys(chosen)) chosen[kind] = "";
     apply();
     remember();
   };
@@ -91,6 +116,11 @@
       remember();
     });
   }
+
+  sort?.addEventListener("change", () => {
+    arrange();
+    remember();
+  });
 
   clear.addEventListener("click", () => {
     reset();

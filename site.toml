@@ -1,0 +1,32 @@
+# How the front page arranges the tools: presentation only. Which tools exist and every fact about them still come from
+# public GitHub data (collect.py); a name here that is not a public tool is ignored, and a tool that is not listed
+# appears under "Other". The order inside a list is the default ("curated") order.
+
+# Shown first, in their own section.
+pinned = ["dossier", "ui"]
+
+[[group]]
+id = "standalone"
+title = "Standalone tools"
+tools = ["tgferry", "machine-stress", "brandforge", "folio", "atlas", "uv_upgrade", "rust_crate_to_workspace"]
+
+[[group]]
+id = "checkers"
+title = "Checkers"
+tools = ["public-ready", "tierline", "dossier", "needs", "pre-commit-just", "svgward", "ommascore"]
+
+[[group]]
+id = "libraries"
+title = "Libraries"
+tools = ["ui", "anchor", "keel", "auth", "rs_lib_i_app_root_folder", "rs_lib_i_path_as_uri"]
+
+# Recommended starter packs. A tool keeps its group above; this adds a short list at the top and a filter.
+[[starter]]
+id = "any"
+title = "For any repository"
+tools = ["needs", "dossier", "tierline", "public-ready", "pre-commit-just"]
+
+[[starter]]
+id = "evocaslab"
+title = "For an EvoCASLab-based app"
+tools = ["anchor", "keel", "auth", "ui", "brandforge"]
