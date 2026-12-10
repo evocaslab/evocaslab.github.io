@@ -3,6 +3,17 @@
   "tools": [
     {
       "name": "example",
+      "title": "An example tool",
+      "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\"/></svg>",
+      "mark_animated": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><circle cx=\"4\" cy=\"4\" r=\"3\"/></svg>",
+      "language": "Rust",
+      "kinds": ["tool"],
+      "release_url": "https://github.com/evocaslab/example/releases/tag/v1.0.0",
+      "license_url": "https://github.com/evocaslab/example/blob/main/LICENSE",
+      "stars": 2,
+      "license": "MIT",
+      "ci": "passing",
+      "downloads": [{"registry": "crates.io", "count": 1200, "url": "https://crates.io/crates/example"}],
       "description": "A made-up tool for the build check.",
       "repo": "https://github.com/evocaslab/example",
       "guide": "https://docs.evocaslab.com/example/",

@@ -7,11 +7,16 @@ site at `https://docs.evocaslab.com/<tool>/`.
 ## Layout
 
 - `collect.py`: writes `data.json` from public GitHub data: every public, not archived repo of the organisation (except
-  `.github` and this one) with its description, topics, Pages docs, latest release or version tag, schema tags and
-  recent `feat`/`fix`/`perf` commits. A new public tool appears by itself; nothing is edited by hand.
+  `.github` and this one) with its description, language, topics, Pages docs, latest release or version tag, schema tags
+  and recent `feat`/`fix`/`perf` commits. A new public tool appears by itself; nothing is edited by hand.
+- `details.py`: the rest of a card. The title is the name in `brand/brand.yaml`, else the README's heading; the mark is
+  `brand/logo-mark*.svg`; stars, licence and CI state come from GitHub; downloads from crates.io, PyPI and npm, counted
+  only when the registry entry names this repository, and left out when a registry does not answer. The kind (tool,
+  library, app, action) comes from `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none.
 - `build.py`: builds `_site/` (`index.html`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`,
   `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
-  `rel=canonical`, no inline script or style, no third-party resource). Standard library only. Locally, from the real
+  `rel=canonical`, no script but the front page's `/search.js`, no inline style, no third-party resource, and no mark
+  that could run script or load anything). Standard library only. Locally, from the real
   data:
 
   ```bash
@@ -24,6 +29,8 @@ site at `https://docs.evocaslab.com/<tool>/`.
 
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
 - `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
+- `static/search.js`: search and the kind, language and topic filters (`/` focuses, `Esc` clears, state in `?q=&kind=&lang=&tag=`).
+  Without it the page is complete and the controls are hidden.
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the
   brand kit of [evocaslab/site](https://evocaslab.com).
 - `.github/workflows/pages.yml`: builds on every push and pull request; on `main` and every six hours collects the data

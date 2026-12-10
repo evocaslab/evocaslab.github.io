@@ -1,0 +1,229 @@
+"""What a tool's card shows beyond GitHub's repository record: its title, its mark and its public numbers.
+
+Everything is read from the public repository itself or from a public package registry. The title and the mark come
+through GitHub and fail the run like every other GitHub fact; the numbers (CI state, downloads) are extras: a source
+that does not answer is left out and never stops the build.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import tomllib
+import urllib.request
+from collections.abc import Callable
+from typing import Any
+
+# GET <api path> on GitHub (collect.Api) and GET <url> of a package registry: decoded JSON, or None.
+Api = Callable[[str], Any]
+Web = Callable[[str], Any]
+
+MANIFEST_LIMIT = 15
+MARKS = (
+    "brand/logo-mark.svg",
+    "brand/masters/mark.svg",
+    "brand/masters/small-mark.svg",
+    "brand/favicon.svg",
+)
+ANIMATED = "brand/logo-mark-animated.svg"
+_MANIFEST = re.compile(r"^((crates|packages)/[^/]+/)?(Cargo\.toml|pyproject\.toml|package\.json)$")
+_NAME_BLOCK = re.compile(r"^name:[ \t]*(\{[^}\n]*\}|(?:\n[ \t]+[^\n]*)+)", re.MULTILINE)
+_EN = re.compile(r"(?:^|[{,\n])[ \t]*en:[ \t]*([\"']?)([^\"'\n,}]+)\1")
+_PACKAGE = re.compile(r"^(@[a-z0-9~-][a-z0-9._~-]*/)?[A-Za-z0-9~-][A-Za-z0-9._~-]*$")
+_FAILED = frozenset({"failure", "timed_out", "startup_failure"})
+
+
+def web(url: str) -> Any:
+    """GET a package registry's JSON. A generic User-Agent: no person or contact is named."""
+    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "docs-site-build"})
+    with urllib.request.urlopen(request, timeout=20) as answer:
+        return json.load(answer)
+
+
+def quiet[T](source: Callable[[], T]) -> T | None:
+    """An extra's value, or None when its source fails or answers something unexpected."""
+    try:
+        return source()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        # A package that is not published answers 404: nothing to report.
+        if getattr(error, "code", None) != 404:
+            print(f"collect: an extra was left out: {type(error).__name__}: {error}")
+        return None
+
+
+def text_of(api: Api, base: str, path: str) -> str | None:
+    answer = api(f"{base}/contents/{path}")
+    if not isinstance(answer, dict) or "content" not in answer:
+        return None
+    return base64.b64decode(answer["content"]).decode("utf-8", errors="replace")
+
+
+def brand_name(text: str) -> str | None:
+    """The English name in a brand.yaml: `name:` then `en:`, on lines below it or in braces."""
+    block = _NAME_BLOCK.search(text)
+    found = _EN.search(block.group(1)) if block else None
+    return found.group(2).strip() if found else None
+
+
+def heading(readme: str) -> str | None:
+    """The first level-1 Markdown heading outside a code block, as plain text."""
+    fenced = False
+    for line in readme.splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced and line.startswith("# "):
+            plain = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>|[`*]", "", line[2:])
+            plain = re.sub(r"\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])?", r"\1", plain)
+            return plain.strip() or None
+    return None
+
+
+def title(api: Api, base: str, paths: set[str], repo: str) -> str:
+    """brand.yaml's name, else the README's heading, else the repo name.
+
+    A brand name written as an identifier (with "_") gives way to a README heading written as words.
+    """
+    named = None
+    if "brand/brand.yaml" in paths:
+        named = brand_name(text_of(api, base, "brand/brand.yaml") or "")
+    if named and "_" not in named:
+        return named
+    first = heading(text_of(api, base, "README.md") or "") if "README.md" in paths else None
+    if named and not (first and " " in first):
+        return named
+    return first or repo
+
+
+def mark(api: Api, base: str, paths: set[str]) -> tuple[str | None, str | None]:
+    """The (still, animated) SVG mark in the repo's brand/ folder; either may be missing."""
+    still_path = next((p for p in MARKS if p in paths), None)
+    still = text_of(api, base, still_path) if still_path else None
+    animated = text_of(api, base, ANIMATED) if ANIMATED in paths else None
+    return still, animated
+
+
+def ci_state(api: Api, base: str, branch: str) -> str | None:
+    """ "failing" or "passing" from the check runs of the default branch's head; None when there are none or any runs."""
+    runs = (api(f"{base}/commits/{branch}/check-runs?per_page=100") or {}).get("check_runs") or []
+    ended = [r.get("conclusion") for r in runs]
+    if any(c in _FAILED for c in ended):
+        return "failing"
+    if "success" in ended and all(c in ("success", "neutral", "skipped") for c in ended):
+        return "passing"
+    return None
+
+
+def manifest_package(path: str, text: str) -> tuple[str, str] | None:
+    """(registry, package name) of one manifest, unless it says it is not published."""
+    file = path.rsplit("/", 1)[-1]
+    if file == "package.json":
+        data = json.loads(text)
+        registry, section, private = "npm", data, bool(data.get("private"))
+    elif file == "Cargo.toml":
+        registry, section = "crates.io", tomllib.loads(text).get("package") or {}
+        private = section.get("publish") is False
+    else:
+        registry, section, private = "PyPI", tomllib.loads(text).get("project") or {}, False
+    name = section.get("name")
+    if private or not isinstance(name, str) or not _PACKAGE.match(name):
+        return None
+    return registry, name
+
+
+# The organisation, and the account its older repos moved from: releases published before the move still name it, and
+# GitHub redirects that address to the repo.
+OWNERS = "(evocaslab|Alirex)"
+
+
+def ours(url: object, repo: str) -> bool:
+    """A registry entry counts only when it names this repository: a name alone may be someone else's package."""
+    return isinstance(url, str) and bool(
+        re.search(rf"github\.com/{OWNERS}/{re.escape(repo)}(\.git)?($|[/#?])", url, re.IGNORECASE),
+    )
+
+
+def package_downloads(get: Web, registry: str, package: str, repo: str) -> int | None:
+    """Downloads of one published package: all time on crates.io, the last month on PyPI and npm."""
+    if registry == "crates.io":
+        crate = get(f"https://crates.io/api/v1/crates/{package}")["crate"]
+        return int(crate["downloads"]) if ours(crate.get("repository"), repo) else None
+    if registry == "PyPI":
+        info = get(f"https://pypi.org/pypi/{package}/json")["info"]
+        urls = [info.get("home_page"), *(info.get("project_urls") or {}).values()]
+        if not any(ours(u, repo) for u in urls):
+            return None
+        return int(get(f"https://pypistats.org/api/packages/{package.lower()}/recent")["data"]["last_month"])
+    entry = get(f"https://registry.npmjs.org/{package}")
+    if not ours((entry.get("repository") or {}).get("url"), repo):
+        return None
+    return int(get(f"https://api.npmjs.org/downloads/point/last-month/{package}")["downloads"])
+
+
+# What a repo's own dossier.yaml says it is, as the page's label.
+DECLARED = {"cli": "tool", "library": "library", "web": "app", "web-app": "app", "desktop-app": "app"}
+
+
+def manifest_kind(path: str, text: str, paths: set[str]) -> str | None:
+    """ "tool" when a manifest installs a command, "library" when it only offers code to import."""
+    file, folder = path.rsplit("/", 1)[-1], path.rpartition("/")[0]
+    prefix = f"{folder}/" if folder else ""
+    if file == "Cargo.toml":
+        data = tomllib.loads(text)
+        if data.get("bin") or f"{prefix}src/main.rs" in paths:
+            return "tool"
+        return "library" if data.get("lib") or f"{prefix}src/lib.rs" in paths else None
+    if file == "pyproject.toml":
+        project = tomllib.loads(text).get("project")
+        if not project:
+            return None
+        return "tool" if project.get("scripts") else "library"
+    data = json.loads(text)
+    if data.get("bin"):
+        return "tool"
+    return "library" if data.get("exports") else None
+
+
+def kinds(api: Api, base: str, paths: set[str]) -> list[str]:
+    """The labels of a card, from the repo's own files; empty when they say nothing.
+
+    A desktop app's configuration wins, then the kind the repo declares in dossier.yaml, then its manifests. A repo with
+    an action.yml is an action as well.
+    """
+    main = None
+    if any(p.endswith("tauri.conf.json") for p in paths):
+        main = "app"
+    if not main and "dossier.yaml" in paths:
+        declared = re.search(r"^kind:[ \t]*([a-z-]+)", text_of(api, base, "dossier.yaml") or "", re.MULTILINE)
+        main = DECLARED.get(declared.group(1)) if declared else None
+    if not main:
+        manifests = sorted(p for p in paths if _MANIFEST.match(p))[:MANIFEST_LIMIT]
+        found = {quiet(lambda: manifest_kind(p, text_of(api, base, p) or "", paths)) for p in manifests}
+        main = "tool" if "tool" in found else "library" if "library" in found else None
+    action = ["action"] if paths & {"action.yml", "action.yaml"} else []
+    return ([main] if main else []) + action
+
+
+PAGES = {
+    "crates.io": "https://crates.io/crates/{}",
+    "PyPI": "https://pypi.org/project/{}/",
+    "npm": "https://www.npmjs.com/package/{}",
+}
+
+
+def downloads(api: Api, get: Web, base: str, paths: set[str], repo: str) -> list[dict[str, Any]]:
+    """One entry per registry that publishes a package of this repo and reports more than zero downloads."""
+    manifests = sorted((p for p in paths if _MANIFEST.match(p)), key=lambda p: (p.count("/"), p))
+    totals: dict[str, dict[str, Any]] = {}
+    for path in manifests[:MANIFEST_LIMIT]:
+        found = quiet(lambda: manifest_package(path, text_of(api, base, path) or ""))
+        if not found:
+            continue
+        registry, package = found
+        count = quiet(lambda: package_downloads(get, registry, package, repo))
+        if count:
+            entry = totals.setdefault(
+                registry, {"registry": registry, "count": 0, "url": PAGES[registry].format(package)},
+            )
+            entry["count"] += count
+    return list(totals.values())

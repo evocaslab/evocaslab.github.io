@@ -8,7 +8,8 @@
 Usage:
     python3 collect.py [--out data.json]
 
-Reads only the organisation's public repositories. GITHUB_TOKEN (optional, needed for the rate limit) raises the
+Reads only the organisation's public repositories (and, for download counts, the public package registries; a registry
+that does not answer is left out, see details.py). GITHUB_TOKEN (optional, needed for the rate limit) raises the
 limit; a repository that is not public is dropped whatever the token can see. Standard library only. Any answer other
 than "found" or "not there" stops the run, so a half-collected site is never published.
 """
@@ -26,6 +27,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+import details
 
 HERE = Path(__file__).resolve().parent
 ORG = "evocaslab"
@@ -113,7 +116,7 @@ def highest_version(tags: list[dict[str, Any]]) -> str | None:
     return max(found)[1] if found else None
 
 
-def collect(api: Api, probe: Probe, now: datetime) -> dict[str, Any]:
+def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _url: None) -> dict[str, Any]:
     tools: list[dict[str, Any]] = []
     schemas: list[dict[str, str]] = []
     served_schemas: list[dict[str, str]] = []
@@ -138,6 +141,7 @@ def collect(api: Api, probe: Probe, now: datetime) -> dict[str, Any]:
         ]
         release = published[0]["tag_name"] if published else None
         tag = None if release else highest_version(api(f"{base}/tags?per_page=100") or [])
+        release_url = published[0]["html_url"] if release else f"{web}/releases/tag/{tag}" if tag else None
 
         found: list[dict[str, str]] = []
         for ref in api(f"{base}/git/matching-refs/tags/schema/") or []:
@@ -155,14 +159,13 @@ def collect(api: Api, probe: Probe, now: datetime) -> dict[str, Any]:
         found.sort(key=lambda s: (s["name"], tuple(map(int, s["version"].split(".")))))
         schemas += found
 
+        branch = repo.get("default_branch") or "main"
+        tree = api(f"{base}/git/trees/{branch}?recursive=1") or {}
+        paths = {entry["path"] for entry in tree.get("tree", [])}
+
         # Schema files a tool's own docs site serves (no versioned URL yet).
         if guide and not found:
-            tree = api(f"{base}/git/trees/{repo['default_branch']}?recursive=1") or {}
-            files = {
-                entry["path"].rsplit("/", 1)[-1]
-                for entry in tree.get("tree", [])
-                if entry["path"].endswith(".schema.json")
-            }
+            files = {path.rsplit("/", 1)[-1] for path in paths if path.endswith(".schema.json")}
             served_schemas += [
                 {"tool": name, "file": f, "url": f"{guide}schemas/{f}"}
                 for f in sorted(files)
@@ -187,9 +190,25 @@ def collect(api: Api, probe: Probe, now: datetime) -> dict[str, Any]:
                     break
 
         brand = api(f"{base}/contents/docs/brand.md")
+        mark, mark_animated = details.mark(api, base, paths)
+        licence = (repo.get("license") or {}).get("spdx_id")
         tools.append(
             {
                 "name": name,
+                "title": details.title(api, base, paths, name),
+                "mark": mark,
+                "mark_animated": mark_animated,
+                "language": repo.get("language"),
+                "stars": repo.get("stargazers_count") or 0,
+                "license": licence if licence != "NOASSERTION" else None,
+                "license_url": next(
+                    (f"{web}/blob/{branch}/{p}" for p in sorted(paths) if p.upper().startswith("LICEN") and "/" not in p),
+                    None,
+                ),
+                "kinds": details.kinds(api, base, paths),
+                "release_url": release_url,
+                "ci": details.quiet(lambda: details.ci_state(api, base, branch)),
+                "downloads": details.downloads(api, get, base, paths, name),
                 "description": repo.get("description") or "",
                 "repo": web,
                 "guide": guide,
@@ -214,7 +233,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=HERE / "data.json", help="output file (default data.json)")
     args = parser.parse_args()
-    data = collect(github, served, datetime.now(UTC))
+    data = collect(github, served, datetime.now(UTC), details.web)
     if not data["tools"]:
         print("collect: no public tool found; nothing written", file=sys.stderr)
         return 1

@@ -13,8 +13,11 @@ Standard library only, no network.
 
 Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
 indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
-check fails on a page without them, on any <script>, <style> or style= attribute, and on a resource (src=, <link href=)
-that is not served from this site.
+check fails on a page without them, on any <script> other than the front page's /search.js, on a <style> element, a
+style= attribute or an event handler, on a resource (src=, srcset=, <link href=) that is not served from this site, and
+on a copied mark (logos/*.svg) that could run script or load anything.
+
+search.js is progressive enhancement: the page is complete without it, and its controls stay hidden.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ import json
 import re
 import shutil
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -38,10 +42,40 @@ SCHEMA_HOST = "https://schemas.evocaslab.com"
 SECURITY_CONTACT = "mailto:security@evocaslab.com"
 SECURITY_POLICY = "https://github.com/evocaslab/.github/blob/main/SECURITY.md"
 CSP = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
     "upgrade-insecure-requests"
 )
-STATIC = ("style.css", "favicon.svg", "favicon.ico")
+STATIC = ("style.css", "search.js", "mark-default.svg", "favicon.svg", "favicon.ico")
+SCRIPT = '<script src="/search.js" defer></script>'
+
+# Line icons for tags, drawn on a 16 x 16 grid; a tag without one gets "tag".
+ICONS = {
+    "app": "M2 2.5h12v11H2zM2 5.5h12M4 4h.01M6 4h.01",
+    "action": "M9 1.5L3.5 9H8l-1 5.5L12.500 7H8z",
+    "tag": "M2 2h5.5L14 8.5 8.5 14 2 7.5zM5 5h.01",
+    "cli": "M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10.5h3",
+    "security": "M8 1.5l5.5 2v4c0 3.500-2.500 5.8-5.500 7-3-1.200-5.500-3.500-5.500-7v-4zM5.5 8l2 2 3-3.5",
+    "docs": "M3 1.5h6.500L13 5v9.500H3zM9 2v3.5h3.5M5.5 8.5h5M5.5 11h5",
+    "code": "M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4",
+}
+ICON_OF = {
+    "cli": "cli",
+    "tool": "cli",
+    "app": "app",
+    "desktop-app": "app",
+    "action": "action",
+    "library": "docs",
+    "security": "security",
+    "sanitizer": "security",
+    "authentication": "security",
+    "documentation": "docs",
+    "static-site": "docs",
+    "rust": "code",
+    "python": "code",
+    "typescript": "code",
+    "vue": "code",
+    "html": "code",
+}
 
 
 @dataclass(frozen=True)
@@ -53,6 +87,7 @@ class Page:
     body: str
     nav: str | None = None  # which nav entry is current
     index: bool = True  # false: noindex, no canonical, not in the sitemap
+    script: bool = False  # true: loads /search.js
 
 
 def esc(text: object) -> str:
@@ -83,6 +118,7 @@ def layout(page: Page) -> str:
         if page.index
         else '<meta name="robots" content="noindex">'
     )
+    script = f"\n{SCRIPT}" if page.script else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -95,7 +131,7 @@ def layout(page: Page) -> str:
 <meta name="description" content="{esc(page.description)}">
 {head_meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css">{script}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -124,25 +160,83 @@ def layout(page: Page) -> str:
 """
 
 
+def chip(css: str, url: str | None, text: str) -> str:
+    """A status label; a link where there is somewhere to go."""
+    inner = f'<a href="{esc(url)}">{esc(text)}</a>' if url else f"<span>{esc(text)}</span>"
+    return f'<li class="{css}">{inner}</li>'
+
+
 def status_chips(tool: dict[str, Any]) -> str:
     """Status line of a card: release and docs state, from the collected facts only."""
     chips: list[str] = []
     release, tag = tool.get("release"), tool.get("tag")
+    released = https(tool.get("release_url"))
     if isinstance(release, str) and release:
-        chips.append(f'<li class="ok">Released {esc(release)}</li>')
+        chips.append(chip("ok", released, f"Released {release}"))
     elif isinstance(tag, str) and tag:
-        chips.append(f'<li class="ok">Tagged {esc(tag)}</li>')
+        chips.append(chip("ok", released, f"Tagged {tag}"))
     else:
-        chips.append('<li class="pending">No release yet</li>')
-    if https(tool.get("guide")):
-        chips.append('<li class="ok">Docs live</li>')
+        chips.append(chip("pending", None, "No release yet"))
+    repo = https(tool.get("repo"))
+    if guide := https(tool.get("guide")):
+        chips.append(chip("ok", guide, "Docs live"))
     else:
-        chips.append('<li class="pending">Docs in the README</li>')
+        chips.append(chip("pending", f"{repo}#readme" if repo else None, "Docs in the README"))
     return f'<ul class="status" aria-label="Status">{"".join(chips)}</ul>'
+
+
+def icon(tag: str) -> str:
+    path = ICONS[ICON_OF.get(tag.lower(), "tag")]
+    return f'<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="{path}"/></svg>'
+
+
+def mark_image(tool: dict[str, Any]) -> str:
+    """The tool's mark: the animated one where there is one, the still one under reduced motion."""
+    name = esc(tool["name"])
+    still = f"/logos/{name}.svg" if tool.get("mark") else "/mark-default.svg"
+    shown = f"/logos/{name}-animated.svg" if tool.get("mark_animated") else still
+    # A mark with no dark colours of its own gets a light plate on a dark page (style.css).
+    svg = str(tool.get("mark_animated") or tool.get("mark") or "")
+    css = "mark" if not svg or "prefers-color-scheme" in svg else "mark light-only"
+    image = f'<img class="{css}" src="{shown}" alt="" width="48" height="48">'
+    if shown == still:
+        return image
+    return f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="{still}">{image}</picture>'
+
+
+def fact_list(tool: dict[str, Any]) -> str:
+    """Public numbers of a tool; a zero or unknown one is not shown."""
+    facts: list[str] = []
+    repo = https(tool.get("repo"))
+    if repo and (stars := int(tool.get("stars") or 0)):
+        # The repo page, not /stargazers: GitHub answers 404 there to a visitor who is not signed in.
+        facts.append(f'<li><a href="{esc(repo)}">{stars} {"star" if stars == 1 else "stars"}</a></li>')
+    if repo and (state := tool.get("ci")) in ("passing", "failing"):
+        facts.append(f'<li class="{state}"><a href="{esc(repo)}/actions">CI {state}</a></li>')
+    if licence := tool.get("license"):
+        text = f"{esc(licence)} licence"
+        if url := https(tool.get("license_url")):
+            text = f'<a href="{esc(url)}">{text}</a>'
+        facts.append(f"<li>{text}</li>")
+    for entry in tool.get("downloads") or []:
+        if url := https(entry.get("url")):
+            period = "" if entry["registry"] == "crates.io" else " last month"
+            noun = "download" if entry["count"] == 1 else "downloads"
+            text = f"{int(entry['count']):,} {noun} on {entry['registry']}{period}"
+            facts.append(f'<li><a href="{esc(url)}">{esc(text)}</a></li>')
+    return f'\n<ul class="facts" aria-label="Numbers">{"".join(facts)}</ul>' if facts else ""
+
+
+def label(kind: str, value: str) -> str:
+    """A kind, language or topic of a card. Plain text; search.js makes it a button that filters by it."""
+    return f'<li data-filter="{kind}" data-value="{free(value)}">{icon(value)}{esc(value)}</li>'
 
 
 def tool_card(tool: dict[str, Any]) -> str:
     name = esc(tool["name"])
+    title = str(tool.get("title") or tool["name"])
+    language = str(tool.get("language") or "")
+    topics = [str(t) for t in tool.get("tags") or []]
     links: list[str] = []
     if guide := https(tool.get("guide")):
         links.append(f'<li><a href="{esc(guide)}">Docs</a></li>')
@@ -154,14 +248,55 @@ def tool_card(tool: dict[str, Any]) -> str:
         links.append(f'<li><a href="/schemas/#{name}">{count} {noun}</a></li>')
     if repo := https(tool.get("repo")):
         links.append(f'<li><a href="{esc(repo)}">Source on GitHub</a></li>')
-    tags = "".join(f"<li>{esc(t)}</li>" for t in tool.get("tags") or [])
-    tag_list = f'\n<ul class="tags" aria-label="Topics">{tags}</ul>' if tags else ""
-    return f"""<article class="tool-card" id="{name}" aria-labelledby="{name}-title">
-<h2 id="{name}-title">{name}</h2>
-{status_chips(tool)}
+    kinds = [str(k) for k in tool.get("kinds") or []]
+    kind_items = "".join(label("kind", k) for k in kinds)
+    kind_list = f'\n<ul class="tags" aria-label="Kind">{kind_items}</ul>' if kinds else ""
+    tags = (label("lang", language) if language else "") + "".join(label("tag", t) for t in topics)
+    tag_list = f'\n<ul class="tags" aria-label="Language and topics">{tags}</ul>' if tags else ""
+    repo_name = f'\n<p class="repo-name"><code>{name}</code></p>' if title != tool["name"] else ""
+    searched = " ".join([title, str(tool["name"]), str(tool["description"]), language, *kinds, *topics]).lower()
+    return f"""<article class="tool-card" id="{name}" aria-labelledby="{name}-title" data-search="{free(searched)}"
+data-kind="{free(" ".join(kinds))}" data-lang="{free(language)}" data-tags="{free(" ".join(topics))}">
+<div class="card-head">
+{mark_image(tool)}
+<div>
+<h2 id="{name}-title">{free(title)}</h2>{repo_name}{kind_list}
+</div>
+</div>
+{status_chips(tool)}{fact_list(tool)}
 <p>{free(tool["description"])}</p>
 <ul class="links" aria-label="{name} links">{"".join(links)}</ul>{tag_list}
 </article>"""
+
+
+def filter_group(kind: str, legend: str, values: list[str]) -> str:
+    if not values:
+        return ""
+    buttons = "".join(
+        f'<button type="button" data-filter="{kind}" data-value="{free(v)}" aria-pressed="false">'
+        f"{icon(v)}{esc(v)}</button>"
+        for v in values
+    )
+    return f'\n<fieldset><legend>{legend}</legend>{buttons}</fieldset>'
+
+
+def finder(tools: list[dict[str, Any]]) -> str:
+    """Search and filter controls; hidden until search.js shows them."""
+    kinds = sorted({str(k) for t in tools for k in t.get("kinds") or []})
+    languages = sorted({str(t["language"]) for t in tools if t.get("language")})
+    topics = sorted({str(tag) for t in tools for tag in t.get("tags") or []})
+    return f"""<div class="finder" id="finder" role="search" aria-label="Find a tool" hidden>
+<p><label for="q">Search tools</label>
+<input id="q" type="search" autocomplete="off" spellcheck="false" aria-describedby="keys" aria-keyshortcuts="/">
+<span class="hint" id="keys">Press <kbd>/</kbd> to search, <kbd>Esc</kbd> to clear.</span></p>
+<details id="filters">
+<summary>Filters</summary>{filter_group("kind", "Kind", kinds)}{filter_group("lang", "Language", languages)}{
+    filter_group("tag", "Topic", topics)}
+</details>
+<p class="result"><span id="count" role="status"></span>
+<button type="button" id="clear" hidden>Clear</button></p>
+</div>
+<p class="empty" id="none" hidden>No tool matches. Press <kbd>Esc</kbd> to see them all.</p>"""
 
 
 def release_list(releases: list[dict[str, str]]) -> str:
@@ -207,10 +342,11 @@ def index_page(data: dict[str, Any]) -> Page:
 <a href="{LAB}">{BRAND}</a>. Each tool's own docs live at <code>docs.evocaslab.com/&lt;tool&gt;/</code>.</p>
 <p class="empty">Updated {updated} from public GitHub data; rebuilt every six hours.
 See <a href="#releases">latest releases</a> and <a href="#changes">recent changes</a>.</p>
+{finder(tools)}
 <section class="tools" aria-label="Tools">
 {cards}
 </section>{release_list(data["releases"])}{change_list(data["changes"])}"""
-    return Page("/", "index.html", f"{BRAND} docs", f"Docs for the {BRAND} public tools.", body, nav="tools")
+    return Page("/", "index.html", f"{BRAND} docs", f"Docs for the {BRAND} public tools.", body, nav="tools", script=True)
 
 
 def served_list(served: list[dict[str, str]]) -> str:
@@ -359,6 +495,11 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
     for name in STATIC:
         shutil.copy(HERE / "static" / name, out / name)
     shutil.copy(HERE / "CNAME", out / "CNAME")
+    (out / "logos").mkdir()
+    for tool in tools:
+        for key, suffix in (("mark", ""), ("mark_animated", "-animated")):
+            if svg := tool.get(key):
+                (out / "logos" / f"{tool['name']}{suffix}.svg").write_text(svg, encoding="utf-8")
     (out / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(pages, tools), encoding="utf-8")
     (out / "llms.txt").write_text(llms_txt(tools, schemas), encoding="utf-8")
@@ -369,7 +510,35 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
 _HEAD_FIRST = re.compile(r"<head>\s*<meta http-equiv=\"Content-Security-Policy\" content=\"([^\"]*)\">")
 _CANONICAL = re.compile(r'<link rel="canonical" href="https://docs\.evocaslab\.com/[^"]*">')
 _NOINDEX = '<meta name="robots" content="noindex">'
-_RESOURCE = re.compile(r'\ssrc="([^"]*)"|<link\s(?![^>]*rel="canonical")[^>]*href="([^"]*)"')
+_RESOURCE = re.compile(r'\ssrc(?:set)?="([^"]*)"|<link\s(?![^>]*rel="canonical")[^>]*href="([^"]*)"')
+_OUTSIDE = re.compile(r"url\(\s*['\"]?(?!#)|@import", re.IGNORECASE)
+
+
+def svg_problem(text: str) -> str | None:
+    """Why an SVG from a tool's repo may not be served from the docs origin, else None."""
+    if "<!DOCTYPE" in text or "<!ENTITY" in text or "<?xml-stylesheet" in text:
+        return "a DOCTYPE, entity or stylesheet instruction"
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return "not well-formed XML"
+    if root.tag != "{http://www.w3.org/2000/svg}svg":
+        return "not an SVG"
+    for element in root.iter():
+        tag = element.tag.rsplit("}", 1)[-1].lower()
+        if tag in ("script", "foreignobject", "iframe", "handler", "listener"):
+            return f"a <{tag}> element"
+        for key, value in element.attrib.items():
+            attribute = key.rsplit("}", 1)[-1].lower()
+            if attribute.startswith("on"):
+                return f"the event handler {attribute}"
+            if attribute in ("href", "src") and not value.startswith("#"):
+                return f"a reference to {value}"
+            if _OUTSIDE.search(value):
+                return "a reference outside the file"
+        if tag == "style" and (_OUTSIDE.search(element.text or "") or "\\" in (element.text or "")):
+            return "a style that loads something"
+    return None
 
 
 def check(out: Path) -> list[str]:
@@ -385,12 +554,16 @@ def check(out: Path) -> list[str]:
             problems.append(f"{where}: the CSP meta tag is missing, changed or not first in <head>")
         if not _CANONICAL.search(text) and _NOINDEX not in text:
             problems.append(f"{where}: neither rel=canonical on {HOST} nor noindex")
-        if re.search(r"<script|<style|\sstyle=|\son[a-z]+=", text, re.IGNORECASE):
+        scanned = text.replace(SCRIPT, "", 1) if where.as_posix() == "index.html" else text
+        if re.search(r"<script|<style|\sstyle=|\son[a-z]+=", scanned, re.IGNORECASE):
             problems.append(f"{where}: inline script, style or event handler")
         for m in _RESOURCE.finditer(text):
             url = m.group(1) or m.group(2)
             if not url.startswith("/") or url.startswith("//"):
                 problems.append(f"{where}: resource {url} is not served from this site")
+    for logo in sorted(out.glob("logos/*.svg")):
+        if why := svg_problem(logo.read_text(encoding="utf-8")):
+            problems.append(f"{logo.relative_to(out)}: {why}")
     required = ("404.html", "robots.txt", "sitemap.xml", "llms.txt", "CNAME", ".well-known/security.txt", *STATIC)
     for name in required:
         if not (out / name).is_file():
