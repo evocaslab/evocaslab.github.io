@@ -6,7 +6,9 @@ import unittest
 from datetime import UTC, datetime
 from typing import Any
 
+import build
 import collect
+import details
 
 
 def repo(name: str, **facts: Any) -> dict[str, Any]:
@@ -45,6 +47,49 @@ class CollectTest(unittest.TestCase):
     def test_highest_version(self) -> None:
         tags = [{"name": n} for n in ("v0.9.0", "v0.10.0", "archive/x", "v1.0.0-rc1")]
         self.assertEqual(collect.highest_version(tags), "v0.10.0")
+
+    def test_titles(self) -> None:
+        self.assertEqual(details.brand_name("name:\n  uk: x\n  en: dossier\ntagline:\n  en: no\n"), "dossier")
+        self.assertEqual(details.brand_name('name: {en: "My Tool"}\n'), "My Tool")
+        self.assertIsNone(details.brand_name("tagline:\n  en: no\n"))
+        self.assertEqual(details.heading("```\n# no\n```\n# [Path](x) as `URI`\n"), "Path as URI")
+
+    def test_kinds_come_from_the_repo(self) -> None:
+        self.assertEqual(details.manifest_kind("Cargo.toml", "[package]", {"src/main.rs"}), "tool")
+        self.assertEqual(details.manifest_kind("pyproject.toml", "[project]\nname = 'a'", set()), "library")
+        self.assertEqual(details.kinds(lambda _p: None, "repos/x/y", {"action.yml", "app/tauri.conf.json"}), ["app", "action"])
+        self.assertEqual(details.kinds(lambda _p: None, "repos/x/y", set()), [])
+
+    def test_a_package_counts_only_when_it_names_the_repo(self) -> None:
+        def get(repository: str) -> Any:
+            return lambda _url: {"crate": {"downloads": 7, "repository": repository}}
+
+        mine = get("https://github.com/evocaslab/tool")
+        other = get("https://github.com/evocaslab/tool-two")
+        self.assertEqual(details.package_downloads(mine, "crates.io", "tool", "tool"), 7)
+        self.assertIsNone(details.package_downloads(other, "crates.io", "tool", "tool"))
+
+    def test_a_failed_download_source_is_left_out(self) -> None:
+        def api(_path: str) -> Any:
+            return {"content": "W3BhY2thZ2VdCm5hbWUgPSAidG9vbCIK"}  # [package] name = "tool"
+
+        def get(_url: str) -> Any:
+            raise OSError("down")
+
+        self.assertEqual(details.downloads(api, get, "repos/x/tool", {"Cargo.toml"}, "tool"), [])
+
+    def test_marks_that_could_run_or_load_are_refused(self) -> None:
+        svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
+        self.assertIsNone(build.svg_problem(svg.format('<style>a{{fill:url(#g)}}</style><use href="#a"/>')))
+        for bad in (
+            "<script/>",
+            "<foreignObject/>",
+            '<rect onload="x()"/>',
+            '<image href="https://example.com/a.png"/>',
+            '<rect fill="url(https://example.com/a)"/>',
+            "<style>@import 'a.css';</style>",
+        ):
+            self.assertIsNotNone(build.svg_problem(svg.format(bad)), bad)
 
 
 if __name__ == "__main__":

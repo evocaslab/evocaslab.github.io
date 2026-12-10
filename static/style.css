@@ -11,6 +11,7 @@
   --focus: #0a6b4a;
   --ok: #0a6b4a;
   --pending: #8a5a00;
+  --fail: #b3261e;
   color-scheme: light dark;
 }
 
@@ -25,6 +26,7 @@
     --focus: #4fd1a5;
     --ok: #4fd1a5;
     --pending: #e8b030;
+    --fail: #ff8a80;
   }
 }
 
@@ -43,7 +45,10 @@ a {
   color: var(--link);
 }
 
-a:focus-visible {
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -101,6 +106,7 @@ main,
 .site-header ul,
 .links,
 .status,
+.facts,
 .tags {
   list-style: none;
   margin: 0;
@@ -135,6 +141,7 @@ main,
 
 .tool-card h2 {
   margin: 0 0 0.5rem;
+  line-height: 1.25;
   font-size: 1.3rem;
 }
 
@@ -143,10 +150,13 @@ main,
   font-size: 0.85rem;
 }
 
-.status li {
+.status a,
+.status span {
+  display: inline-block;
   border: 1px solid currentcolor;
   border-radius: 999px;
   padding: 0 0.6rem;
+  color: inherit;
 }
 
 .status .ok {
@@ -159,15 +169,35 @@ main,
 
 .tags {
   margin-top: 0.75rem;
-  gap: 0.25rem 0.5rem;
-}
-
-.tags li {
+  gap: 0.25rem 0.75rem;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.card-head .tags {
+  margin-top: 0.25rem;
+}
+
+.tags button {
+  min-height: 1.75rem;
+  padding: 0 0.6rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0 0.6rem;
+  cursor: pointer;
+}
+
+.tags button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--link);
+  border-color: var(--link);
+}
+
+.finder summary {
+  margin-bottom: 0.5rem;
+  cursor: pointer;
 }
 
 table {
@@ -185,6 +215,134 @@ td {
 
 .empty {
   color: var(--muted);
+}
+
+/* Controls that need search.js are hidden in the HTML; a class that sets display must not show them. */
+[hidden] {
+  display: none !important;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.card-head h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mark.light-only {
+    background: #f5f8f6;
+    border-radius: 10px;
+  }
+}
+
+.repo-name {
+  margin: 0;
+  color: var(--muted);
+}
+
+.facts {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.facts a {
+  color: inherit;
+}
+
+.facts .passing {
+  color: var(--ok);
+}
+
+.facts .failing {
+  color: var(--fail);
+}
+
+.icon {
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.3em;
+  vertical-align: -0.05em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.finder label {
+  display: block;
+  font-weight: 600;
+}
+
+.finder input {
+  width: 100%;
+  max-width: 24rem;
+  margin-right: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+}
+
+.finder fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+
+.finder legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.finder button {
+  min-height: 2rem;
+  padding: 0.15rem 0.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.finder button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--link);
+  border-color: var(--link);
+}
+
+.hint,
+.result {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+kbd {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 0.3rem;
+  font-size: 0.85em;
 }
 
 .site-footer {

@@ -1,8 +1,9 @@
 # Instructions for AI agents
 
 The source of the organisation's GitHub Pages site. Everything here is public: no private repo, person, host or secret.
-Read `README.md`; `just q-check` must pass before a change lands. `collect.py` reads public repositories only; never
-add a hand-kept list or data from anywhere else.
+Read `README.md`; `just q-check` must pass before a change lands. `collect.py` reads public repositories only, plus the
+public package registries for download counts (R-2612101738-12dc); never add a hand-kept list or data from anywhere
+else.
 
 ## Development flow
 
