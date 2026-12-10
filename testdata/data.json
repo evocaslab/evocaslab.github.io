@@ -1,0 +1,48 @@
+{
+  "generated": "2026-01-02T03:04:05Z",
+  "tools": [
+    {
+      "name": "example",
+      "description": "A made-up tool for the build check.",
+      "repo": "https://github.com/evocaslab/example",
+      "guide": "https://docs.evocaslab.com/example/",
+      "brand_book": null,
+      "release": "v1.0.0",
+      "tag": null,
+      "schemas": 1,
+      "tags": ["cli"]
+    }
+  ],
+  "schemas": [
+    {
+      "tool": "example",
+      "name": "config",
+      "version": "1.0",
+      "url": "https://schemas.evocaslab.com/example/config/1.0.json",
+      "source": "https://github.com/evocaslab/example/blob/schema/config/1.0/schemas/config.json"
+    }
+  ],
+  "served_schemas": [
+    {
+      "tool": "example",
+      "file": "config.schema.json",
+      "url": "https://docs.evocaslab.com/example/schemas/config.schema.json"
+    }
+  ],
+  "releases": [
+    {
+      "tool": "example",
+      "tag": "v1.0.0",
+      "date": "2026-01-01T00:00:00Z",
+      "url": "https://github.com/evocaslab/example/releases/tag/v1.0.0"
+    }
+  ],
+  "changes": [
+    {
+      "tool": "example",
+      "subject": "fix: text that looks like markup <script> online=true",
+      "date": "2026-01-01T00:00:00Z",
+      "url": "https://github.com/evocaslab/example/commit/0000000"
+    }
+  ]
+}

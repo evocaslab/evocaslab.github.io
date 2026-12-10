@@ -28,7 +28,9 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Build and check the site
-        run: python3 build.py --out _site
+        run: |
+          python3 -B -m unittest -q
+          python3 build.py --data testdata/data.json --out _site
       - name: Hooks
         run: uvx prek@0.5.10 run --all-files --show-diff-on-failure
       - name: Scan the whole history for secrets
