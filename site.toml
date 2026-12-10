@@ -30,3 +30,27 @@ tools = ["needs", "dossier", "tierline", "public-ready", "pre-commit-just"]
 id = "evocaslab"
 title = "For an EvoCASLab-based app"
 tools = ["anchor", "keel", "auth", "ui", "brandforge"]
+
+# Card texts that read better than the one-line GitHub description: `code`, **bold** and *italic* only. A tool that is
+# not listed shows its GitHub description.
+[text]
+anchor = "Rust basics for **Postgres** with `sqlx`: pool, URL handling, migrations, schema check and throwaway test databases."
+atlas = "**Architecture checked against the code**: a YAML model of elements and relations, validated and exported to diagrams."
+auth = "Rust authentication building blocks: **Argon2id** hashing, TOTP, WebAuthn, second-factor policy and rate limits."
+brandforge = "**Brand assets as code**: builds logos, favicons and lockups from one brand file and checks them for leaks."
+dossier = "Checks a repo's dossier by kind: purpose, reasoning, design, contract, trust, help and agent files. *No LLM.*"
+folio = "Document engine: composes **one self-contained HTML page** (overview, brand book, handbook) from specs and fragments."
+keel = "Rust service basics: clock, graceful shutdown, `tracing` setup, error body and health routes."
+machine-stress = "**CPU and GPU stress test** for Linux that records power and temperature, with limits that stop the run."
+needs = "Checks a machine against a repo's `needs.yaml`, lints the file, renders its README table and compares CI."
+ommascore = "OmmaScore, an **open standard** for scoring quality assurance."
+pre-commit-just = "A `pre-commit` and `prek` hook that formats `justfile` and `*.just` files with `just --fmt`."
+public-ready = "Checks that a repo is **ready to go public**: licence, runners, e-mails, private names and more."
+rs_lib_i_app_root_folder = "`app_root_folder`: a small Rust crate that finds an application's root folder from its executable."
+rs_lib_i_path_as_uri = "`path_as_uri`: a small Rust crate that formats a file path as a clickable `file://` URI for terminals."
+rust_crate_to_workspace = "A Bash script that turns a single Rust crate into a **Cargo workspace** with the crate under `rust/`."
+svgward = "Checks and sanitises **SVG files** against an allowlist, so uploaded or embedded images cannot run scripts."
+tgferry = "Desktop app and CLI that **ferries messages** between two chats of one Telegram account, with a dry run and resume."
+tierline = "Checks a repo's development flow **offline**: gate tiers, time budgets and wiring."
+ui = "**Accessible Vue 3 components**, with or without Vuetify."
+uv_upgrade = "`uv-upx` raises the dependency floors in `pyproject.toml` to the versions `uv` locks, keeping the file as written."
