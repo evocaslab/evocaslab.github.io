@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+import json
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -120,6 +121,12 @@ class CollectTest(unittest.TestCase):
             [(key, [t["name"] for t in tools]) for key, _, tools in found],
             [("pinned", ["b"]), ("g", ["a"]), ("other", ["c"])],
         )
+
+    def test_tools_json_follows_the_page_groups_and_leaves_marks_out(self) -> None:
+        tools = [{"name": "a", "release": "v1", "mark": "<svg/>"}]
+        found = json.loads(build.tools_json({"tools": tools}, {"pinned": ["a"]}))["sections"]
+        self.assertEqual((found[0]["id"], found[0]["tools"][0]["release"]), ("pinned", "v1"))
+        self.assertNotIn("mark", found[0]["tools"][0])
 
     def test_the_vendored_ui_files_are_the_tagged_ones(self) -> None:
         # src/static/manifest.json of evocaslab/ui v0.66.1

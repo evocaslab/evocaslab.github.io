@@ -33,6 +33,8 @@ site at `https://docs.evocaslab.com/<tool>/`.
   state in `?q=&starter=&kind=&lang=&tag=&sort=`).
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
   "Other".
+- `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile
+  README from it.
 - `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (copy button).
   Without it the page is complete and the controls are hidden.
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the

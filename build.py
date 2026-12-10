@@ -89,6 +89,42 @@ ICON_OF = {
     "html": "code",
 }
 
+# Header icons: Material Design Icons 7.4.47 (Apache-2.0), the set evocaslab/ui's components draw from; 24 x 24, filled.
+NAV_ICONS = {
+    "tools": (
+        "M20 8H17V6C17 4.9 16.1 4 15 4H9C7.9 4 7 4.9 7 6V8H4C2.9 8 2 8.9 2 10V20H22V10C22 8.9 21.1 8 20 8M9 6H15V"
+        "8H9V6M20 18H4V15H6V16H8V15H16V16H18V15H20V18M18 13V12H16V13H8V12H6V13H4V10H20V13H18Z"
+    ),
+    "schemas": (
+        "M5,3H7V5H5V10A2,2 0 0,1 3,12A2,2 0 0,1 5,14V19H7V21H5C3.93,20.73 3,20.1 3,19V15A2,2 0 0,0 1,13H0V11H1A2,"
+        "2 0 0,0 3,9V5A2,2 0 0,1 5,3M19,3A2,2 0 0,1 21,5V9A2,2 0 0,0 23,11H24V13H23A2,2 0 0,0 21,15V19A2,2 0 0,1 "
+        "19,21H17V19H19V14A2,2 0 0,1 21,12A2,2 0 0,1 19,10V5H17V3H19M12,15A1,1 0 0,1 13,16A1,1 0 0,1 12,17A1,1 0 "
+        "0,1 11,16A1,1 0 0,1 12,15M8,15A1,1 0 0,1 9,16A1,1 0 0,1 8,17A1,1 0 0,1 7,16A1,1 0 0,1 8,15M16,15A1,1 0 0"
+        ",1 17,16A1,1 0 0,1 16,17A1,1 0 0,1 15,16A1,1 0 0,1 16,15Z"
+    ),
+    "github": (
+        "M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,"
+        "19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,1"
+        "5.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.6"
+        "2,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10"
+        ".29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17"
+        ".45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,1"
+        "7.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,1"
+        "2A10,10 0 0,0 12,2Z"
+    ),
+    "site": (
+        "M16.36,14C16.44,13.34 16.5,12.68 16.5,12C16.5,11.32 16.44,10.66 16.36,10H19.74C19.9,10.64 20,11.31 20,12"
+        "C20,12.69 19.9,13.36 19.74,14M14.59,19.56C15.19,18.45 15.65,17.25 15.97,16H18.92C17.96,17.65 16.43,18.93"
+        " 14.59,19.56M14.34,14H9.66C9.56,13.34 9.5,12.68 9.5,12C9.5,11.32 9.56,10.65 9.66,10H14.34C14.43,10.65 14"
+        ".5,11.32 14.5,12C14.5,12.68 14.43,13.34 14.34,14M12,19.96C11.17,18.76 10.5,17.43 10.09,16H13.91C13.5,17."
+        "43 12.83,18.76 12,19.96M8,8H5.08C6.03,6.34 7.57,5.06 9.4,4.44C8.8,5.55 8.35,6.75 8,8M5.08,16H8C8.35,17.2"
+        "5 8.8,18.45 9.4,19.56C7.57,18.93 6.03,17.65 5.08,16M4.26,14C4.1,13.36 4,12.69 4,12C4,11.31 4.1,10.64 4.2"
+        "6,10H7.64C7.56,10.66 7.5,11.32 7.5,12C7.5,12.68 7.56,13.34 7.64,14M12,4.03C12.83,5.23 13.5,6.57 13.91,8H"
+        "10.09C10.5,6.57 11.17,5.23 12,4.03M18.92,8H15.97C15.65,6.75 15.19,5.55 14.59,4.44C16.43,5.07 17.96,6.34 "
+        "18.92,8M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"
+    ),
+}
+
 
 @dataclass(frozen=True)
 class Page:
@@ -123,7 +159,8 @@ def https(url: object) -> str | None:
 def layout(page: Page) -> str:
     def nav_link(key: str, href: str, label: str) -> str:
         current = ' aria-current="page"' if page.nav == key else ""
-        return f'<li><a href="{href}"{current}>{label}</a></li>'
+        drawn = f'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{NAV_ICONS[key]}"/></svg>'
+        return f'<li><a href="{href}"{current}>{drawn}{label}</a></li>'
 
     head_meta = (
         f'<link rel="canonical" href="{HOST}{page.path}">'
@@ -154,8 +191,8 @@ def layout(page: Page) -> str:
 <ul>
 {nav_link("tools", "/", "Tools")}
 {nav_link("schemas", "/schemas/", "Schemas")}
-<li><a href="https://github.com/evocaslab">GitHub</a></li>
-<li><a href="{LAB}">evocaslab.com</a></li>
+{nav_link("github", "https://github.com/evocaslab", "GitHub")}
+{nav_link("site", LAB, "evocaslab.com")}
 </ul>
 </nav>
 </header>
@@ -644,6 +681,16 @@ def security_txt(now: datetime) -> str:
     )
 
 
+def tools_json(data: dict[str, Any], layout_: dict[str, Any]) -> str:
+    """The same tools in the same groups as the front page, for other readers (the organisation profile README)."""
+    keys = ("name", "title", "description", "repo", "guide", "release", "release_url", "released_at")
+    found = [
+        {"id": key, "title": title, "tools": [{k: tool.get(k) for k in keys} for tool in members]}
+        for key, title, members in sections(data["tools"], layout_)
+    ]
+    return json.dumps({"generated": data.get("generated"), "sections": found}, indent=1, ensure_ascii=False) + "\n"
+
+
 def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
     data: dict[str, Any] = json.loads(data_file.read_text(encoding="utf-8"))
     tools: list[dict[str, Any]] = data["tools"]
@@ -665,6 +712,7 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
         for key, suffix in (("mark", ""), ("mark_animated", "-animated")):
             if svg := tool.get(key):
                 (out / "logos" / f"{tool['name']}{suffix}.svg").write_text(svg, encoding="utf-8")
+    (out / "tools.json").write_text(tools_json(data, load_layout(HERE / "site.toml")), encoding="utf-8")
     (out / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(pages, tools), encoding="utf-8")
     (out / "llms.txt").write_text(llms_txt(tools, schemas), encoding="utf-8")
