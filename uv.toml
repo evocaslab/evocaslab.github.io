@@ -1,0 +1,2 @@
+# A release must be a week old before a script here installs it (HQ practices/supply-chain-security.md).
+exclude-newer = "7 days"

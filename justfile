@@ -6,6 +6,11 @@ q-check:
     python3 -B -m unittest -q
     python3 build.py --data testdata/data.json --out _site
 
+# Draw the site card a shared link shows (static/og-card.png); run after the mark or its words change
+[group('dev')]
+dev-og-card:
+    uv run --script og_card.py
+
 # Build the real site from public GitHub data (GITHUB_TOKEN raises the rate limit)
 [group('dev')]
 dev-build:
