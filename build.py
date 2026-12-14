@@ -11,13 +11,16 @@ Usage:
 
 Standard library only, no network.
 
-Every tool also gets a page under /tools/<name>/ with its release notes grouped by change type, and the releases are
-Atom feeds: /releases.atom (all projects) and /tools/<name>/releases.atom. A link that leaves the site opens in a new
-tab, and a tool's mark is served square and plays once.
+Every project also gets a page under /projects/<name>/ with its release notes grouped by change type, and the releases
+are Atom feeds: /releases.atom (all projects) and /projects/<name>/releases.atom. A link that leaves the site opens in a
+new tab, and a project's mark is served square and plays once.
+
+The pages were under /tools/<name>/: each old address redirects to the new one (meta refresh and rel=canonical) and its
+releases.atom is still served as a copy, because a feed reader does not follow a meta refresh.
 
 Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
 indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
-check fails on a page without them, on any <script> other than /vendor/ui.js and /search.js on the front and tool pages,
+check fails on a page without them, on any <script> other than /vendor/ui.js and /search.js on the front and project pages,
 on a <style> element, a style= attribute or an event handler, on a resource (src=, srcset=, <link href=) that is not
 served from this site, on an outside link that stays in the tab, and on a copied mark (logos/*.svg) that could run
 script or load anything.
@@ -54,7 +57,7 @@ CSP = (
 )
 # vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): the copy button.
 STATIC = ("vendor/ui.css", "style.css", "vendor/ui.js", "search.js", "mark-default.svg", "favicon.svg", "favicon.ico")
-# The only scripts a page may load, and only the front and tool pages.
+# The only scripts a page may load, and only the front and project pages.
 SCRIPT = '<script src="/vendor/ui.js" defer></script>\n<script src="/search.js" defer></script>'
 SORTS = (
     ("curated", "Curated"),
@@ -537,6 +540,11 @@ def tag_list(tool: dict[str, Any]) -> str:
 
 
 def tool_path(tool: dict[str, Any]) -> str:
+    return f"/projects/{tool['name']}/"
+
+
+def old_path(tool: dict[str, Any]) -> str:
+    """Where a project's page and feed were before /projects/; still answered."""
     return f"/tools/{tool['name']}/"
 
 
@@ -634,7 +642,7 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
     feeds = ((feed_path(tool), f"{title} releases"),) if tool.get("releases") else ()
     return Page(
         tool_path(tool),
-        f"tools/{tool['name']}/index.html",
+        f"{tool_path(tool).lstrip('/')}index.html",
         f"{title} · {BRAND} docs",
         tagline or plain(text),
         body,
@@ -683,8 +691,17 @@ def release_section(tool: dict[str, Any]) -> str:
     )
 
 
-def atom(path: str, title: str, page: str, entries: list[tuple[dict[str, Any], dict[str, Any]]], now: str) -> str:
-    """An Atom 1.0 feed of (tool, release) entries, newest first; PAGE is the HTML page it mirrors."""
+def atom(
+    path: str,
+    title: str,
+    page: str,
+    entries: list[tuple[dict[str, Any], dict[str, Any]]],
+    now: str,
+    feed_id: str | None = None,
+) -> str:
+    """An Atom 1.0 feed of (tool, release) entries, newest first; PAGE is the HTML page it mirrors.
+
+    FEED_ID is the path the feed's <id> names when it is not PATH: a moved feed keeps its id (RFC 4287, 4.2.6)."""
 
     def text(value: object) -> str:
         return esc(_NOT_XML.sub("", str(value)))
@@ -703,7 +720,7 @@ def atom(path: str, title: str, page: str, entries: list[tuple[dict[str, Any], d
     updated = entries[0][1]["date"] if entries else now
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
-        f"<id>{HOST}{text(path)}</id>\n<title>{text(title)}</title>\n<updated>{text(updated)}</updated>\n"
+        f"<id>{HOST}{text(feed_id or path)}</id>\n<title>{text(title)}</title>\n<updated>{text(updated)}</updated>\n"
         f"<author><name>{BRAND}</name><uri>{LAB}</uri></author>\n"
         f'<link rel="self" type="application/atom+xml" href="{HOST}{text(path)}"/>\n'
         f'<link rel="alternate" type="text/html" href="{HOST}{text(page)}"/>\n'
@@ -712,7 +729,7 @@ def atom(path: str, title: str, page: str, entries: list[tuple[dict[str, Any], d
 
 
 def feeds(tools: list[dict[str, Any]], now: str) -> dict[str, str]:
-    """File under OUT -> feed: one for all projects and one for each project that has a release."""
+    """File under OUT -> feed: one for all projects and one for each project that has a release, also at its old path."""
 
     def newest(entries: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         return sorted(entries, key=lambda e: e[1]["date"], reverse=True)[:FEED_ENTRIES]
@@ -723,7 +740,10 @@ def feeds(tools: list[dict[str, Any]], now: str) -> dict[str, str]:
         if releases := tool.get("releases"):
             path = feed_path(tool)
             title = f"{tool.get('title') or tool['name']} releases"
-            found[path.lstrip("/")] = atom(path, title, tool_path(tool), newest([(tool, r) for r in releases]), now)
+            old = f"{old_path(tool)}releases.atom"
+            entries = newest([(tool, r) for r in releases])
+            feed = atom(path, title, tool_path(tool), entries, now, feed_id=old)
+            found[path.lstrip("/")] = found[old.lstrip("/")] = feed
     return found
 
 
@@ -992,8 +1012,8 @@ def served_list(served: list[dict[str, str]]) -> str:
         for s in served
     )
     return f"""
-<h2>Served by a tool's docs</h2>
-<p>These follow the tool's latest docs and may change; they have no versioned URL yet.</p>
+<h2>Served by a project's docs</h2>
+<p>These follow the project's latest docs and may change; they have no versioned URL yet.</p>
 <ul>
 {items}
 </ul>"""
@@ -1023,20 +1043,20 @@ def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]], ser
 </table>
 </section>""")
     listing = "\n".join(groups) or (
-        '<p class="empty">No schema has a versioned URL yet. The first one appears here when a tool tags it.</p>'
+        '<p class="empty">No schema has a versioned URL yet. The first one appears here when a project tags it.</p>'
     )
     body = f"""<h1>Schemas</h1>
 <p class="lead">JSON Schemas (dialect 2020-12) for the file formats of the {BRAND} projects, for editors and validators.</p>
 <h2>How the versions work</h2>
 <ul class="rules">
 <li>Every schema has one URL per version, which is also its <code>$id</code>:
-<code>{SCHEMA_HOST}/&lt;tool&gt;/&lt;format&gt;/&lt;major&gt;.&lt;minor&gt;.json</code>.</li>
+<code>{SCHEMA_HOST}/&lt;project&gt;/&lt;format&gt;/&lt;major&gt;.&lt;minor&gt;.json</code>.</li>
 <li>A published URL never changes. It redirects to the file at the git tag
-<code>schema/&lt;format&gt;/&lt;major&gt;.&lt;minor&gt;</code> in the tool's repo; a tag is never moved or deleted.</li>
+<code>schema/&lt;format&gt;/&lt;major&gt;.&lt;minor&gt;</code> in the project's repo; a tag is never moved or deleted.</li>
 <li>A file names its format and major version in a top-level key, for example <code>format: brand/1</code>.
-The format version is independent of the tool's own version.</li>
+The format version is independent of the project's own version.</li>
 <li>A new minor only adds: a new optional key or value. Anything that makes a valid old file invalid or changes its
-meaning is a new major; tools refuse a newer major and read older ones through <code>migrate</code>.</li>
+meaning is a new major; programs refuse a newer major and read older ones through <code>migrate</code>.</li>
 </ul>
 <h2>Published schemas</h2>
 {listing}{served_list(served)}"""
@@ -1044,7 +1064,7 @@ meaning is a new major; tools refuse a newer major and read older ones through <
         "/schemas/",
         "schemas/index.html",
         f"Schemas · {BRAND} docs",
-        f"Versioned JSON Schemas of the {BRAND} tools and the rule for their URLs.",
+        f"Versioned JSON Schemas of the {BRAND} projects and the rule for their URLs.",
         body,
         nav="schemas",
     )
@@ -1076,9 +1096,9 @@ def llms_txt(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> str:
     lines = [
         f"# {BRAND} docs",
         "",
-        f"> Docs for the open-source tools of {BRAND} ({LAB}): one guide per tool at "
-        "https://docs.evocaslab.com/<tool>/, brand books, and versioned JSON Schemas at "
-        "https://schemas.evocaslab.com/<tool>/<format>/<major>.<minor>.json (immutable, one git tag each).",
+        f"> Docs for the open-source projects of {BRAND} ({LAB}): one guide per project at "
+        "https://docs.evocaslab.com/<project>/, brand books, and versioned JSON Schemas at "
+        "https://schemas.evocaslab.com/<project>/<format>/<major>.<minor>.json (immutable, one git tag each).",
         "",
         "## Projects",
         "",
@@ -1125,8 +1145,36 @@ def tools_json(data: dict[str, Any], layout_: dict[str, Any]) -> str:
     return json.dumps({"generated": data.get("generated"), "sections": found}, indent=1, ensure_ascii=False) + "\n"
 
 
+def moved_page(to: str) -> str:
+    """The page left at an old address: GitHub Pages sends no redirect, so a meta refresh and rel=canonical do."""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="{CSP}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Moved · {BRAND} docs</title>
+<meta http-equiv="refresh" content="0; url={esc(to)}">
+<link rel="canonical" href="{HOST}{esc(to)}">
+</head>
+<body>
+<p>This page moved to <a href="{esc(to)}">{HOST}{esc(to)}</a>.</p>
+</body>
+</html>
+"""
+
+
+def moves(tools: list[dict[str, Any]]) -> dict[str, str]:
+    """File under OUT -> where it sends the reader. /projects/ itself is the front page's list."""
+    return {"projects/index.html": "/"} | {f"{old_path(t).lstrip('/')}index.html": tool_path(t) for t in tools}
+
+
 def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
     data: dict[str, Any] = json.loads(data_file.read_text(encoding="utf-8"))
+    # The "tool" kind (it installs a command) is shown as "cli": the site calls its entries projects.
+    for tool in data["tools"]:
+        tool["kinds"] = ["cli" if kind == "tool" else kind for kind in tool.get("kinds") or []]
     tools: list[dict[str, Any]] = data["tools"]
     schemas: list[dict[str, Any]] = data["schemas"]
     if out.exists():
@@ -1139,6 +1187,9 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
         target = out / page.file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(layout(page), encoding="utf-8")
+    for file, to in moves(tools).items():
+        (out / file).parent.mkdir(parents=True, exist_ok=True)
+        (out / file).write_text(moved_page(to), encoding="utf-8")
     (out / "vendor").mkdir()
     for name in STATIC:
         shutil.copy(HERE / "static" / name, out / name)
@@ -1235,7 +1286,7 @@ def check(out: Path) -> list[str]:
             problems.append(f"{where}: the CSP meta tag is missing, changed or not first in <head>")
         if not _CANONICAL.search(text) and _NOINDEX not in text:
             problems.append(f"{where}: neither rel=canonical on {HOST} nor noindex")
-        scripted = where.as_posix() == "index.html" or where.parts[0] == "tools"
+        scripted = where.as_posix() == "index.html" or where.parts[0] == "projects"
         scanned = text.replace(SCRIPT, "", 1) if scripted else text
         problems += [
             f"{where}: {link['url']} does not open in a new tab"

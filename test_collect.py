@@ -156,11 +156,11 @@ class CollectTest(unittest.TestCase):
             out = Path(folder) / "site"
             build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
             self.assertEqual(build.check(out), [])
-            page = (out / "tools" / "example" / "index.html").read_text(encoding="utf-8")
+            page = (out / "projects" / "example" / "index.html").read_text(encoding="utf-8")
             for text in ("Small example", "<h2>Mission</h2>", "A build check that sees every part."):
                 self.assertIn(text, page)
             front = (out / "index.html").read_text(encoding="utf-8")
-            for text in ('href="/tools/example/"', "Small example", 'id="period-months"', 'aria-label="2026-01: 1 commit"'):
+            for text in ('href="/projects/example/"',"Small example", 'id="period-months"', 'aria-label="2026-01: 1 commit"'):
                 self.assertIn(text, front)
             (out / "index.html").write_text(front.replace(build.NEW_TAB, ""), encoding="utf-8")
             self.assertTrue([p for p in build.check(out) if "new tab" in p])
@@ -200,15 +200,32 @@ class CollectTest(unittest.TestCase):
                 'rel="alternate" type="application/atom+xml" title="EvoCASLab releases" href="/releases.atom"',
             ):
                 self.assertIn(text, front)
-            page = (out / "tools" / "example" / "index.html").read_text(encoding="utf-8")
-            for text in ('id="v1.0.0"', "<h4>Added</h4>", 'href="/tools/example/releases.atom"', "All projects"):
+            page = (out / "projects" / "example" / "index.html").read_text(encoding="utf-8")
+            for text in ('id="v1.0.0"', "<h4>Added</h4>", 'href="/projects/example/releases.atom"', "All projects"):
                 self.assertIn(text, page)
-            for feed in (out / "releases.atom", out / "tools" / "example" / "releases.atom"):
+            for feed in (out / "releases.atom", out / "projects" / "example" / "releases.atom"):
                 text = feed.read_text(encoding="utf-8")
                 self.assertIsNone(build.feed_problem(text))
                 self.assertIn("An example tool v1.0.0", text)
                 self.assertIn("&amp;lt;tags&amp;gt;", text)
             self.assertIsNotNone(build.feed_problem("<feed/>"))
+
+    def test_old_tool_addresses_still_answer(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "site"
+            build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
+            for file, to in (("tools/example", "/projects/example/"), ("projects", "/")):
+                moved = (out / file / "index.html").read_text(encoding="utf-8")
+                self.assertIn(f'<meta http-equiv="refresh" content="0; url={to}">', moved)
+                self.assertIn(f'<link rel="canonical" href="https://docs.evocaslab.com{to}">', moved)
+            feed = (out / "projects" / "example" / "releases.atom").read_text(encoding="utf-8")
+            self.assertEqual((out / "tools" / "example" / "releases.atom").read_text(encoding="utf-8"), feed)
+            # A moved feed keeps its id; only its own address changes.
+            self.assertIn("<id>https://docs.evocaslab.com/tools/example/releases.atom</id>", feed)
+            self.assertIn('rel="self" type="application/atom+xml" href="https://docs.evocaslab.com/projects/', feed)
+            sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertIn("<loc>https://docs.evocaslab.com/projects/example/</loc>", sitemap)
+            self.assertNotIn("/tools/", sitemap)
 
     def test_marks_that_could_run_or_load_are_refused(self) -> None:
         svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'

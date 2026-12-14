@@ -2,8 +2,9 @@
 
 The root of <https://docs.evocaslab.com/>: one card per public EvoCASLab project (description, status, docs and source
 links, a Details dialog and a Share button), each project's release notes grouped by change type with Atom feeds
-(`/releases.atom`, `/tools/<name>/releases.atom`), the published schemas, and links back to <https://evocaslab.com>. Each tool's own docs are its repo's Pages
-site at `https://docs.evocaslab.com/<tool>/`.
+(`/releases.atom`, `/projects/<name>/releases.atom`), the published schemas, and links back to <https://evocaslab.com>. Each project's own docs are its repo's Pages
+site at `https://docs.evocaslab.com/<name>/`. A project's page is `/projects/<name>/` (releases at `#releases`); the
+former `/tools/<name>/` redirects there and its `releases.atom` is still served.
 
 ## Layout
 
@@ -15,10 +16,10 @@ site at `https://docs.evocaslab.com/<tool>/`.
   (`MARKS` and `ANIMATED_MARKS`). Stars, licence and CI state come from GitHub; downloads from crates.io, PyPI and npm,
   counted only when the registry entry names this repository: a published package is shown with zero downloads too, and
   without a number when the registry's statistics do not answer. The kind (tool, library, app, action) comes from
-  `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none.
-- `build.py`: builds `_site/` (`index.html`, `tools/<name>/`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`,
+  `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none; the page shows "tool" as "cli".
+- `build.py`: builds `_site/` (`index.html`, `projects/<name>/`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`,
   `llms.txt`, `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
-  `rel=canonical`, no script but `/vendor/ui.js` and `/search.js` on the front and tool pages, no inline style, no
+  `rel=canonical`, no script but `/vendor/ui.js` and `/search.js` on the front and project pages, no inline style, no
   third-party resource, outside links open in a new tab, and no mark that could run script or load anything). A lockup
   mark is cut to its square tile and an endless animation is served playing once. Standard library only. Locally, from
   the real data:
