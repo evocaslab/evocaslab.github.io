@@ -7,7 +7,7 @@ pinned = ["tierline", "dossier", "ui", "ommascore"]
 
 [[group]]
 id = "standalone"
-title = "Standalone tools"
+title = "Standalone projects"
 tools = ["tgferry", "machine-stress", "brandforge", "folio", "atlas", "uv_upgrade", "rust_crate_to_workspace"]
 
 [[group]]
