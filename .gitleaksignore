@@ -1,0 +1,3 @@
+# False positives by fingerprint, one finding per line (HQ practices/supply-chain-security.md).
+# The Cloudflare Web Analytics site token in build.py's BEACON: public by design, every page sends it (R-2612142101-85dd).
+build.py:generic-api-key:78

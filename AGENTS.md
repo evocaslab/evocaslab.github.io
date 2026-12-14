@@ -6,6 +6,13 @@ public package registries for download counts (R-2612101738-12dc); never add dat
 hand-kept file is `site.toml` (R-2612101754-1a3a): groups, pins, order and optional card texts (`code`, bold and
 italic only; a text states nothing the tool's repo does not); a tool never needs an entry to be listed.
 
+## Visit counting
+
+Cloudflare Web Analytics, manual snippet (R-2612142101-85dd): no cookies, no tracking of individuals; GitHub Pages
+counts no visits itself. `build.py` holds the snippet (`BEACON`, public token) and the only outside hosts allowed
+(`ANALYTICS_HOSTS`, also the meta CSP); the footer says what is counted. Another host, script or analytics tool needs
+the maintainer's decision.
+
 ## Development flow
 
 This repo follows the maintainer's `practices/dev-flow.md`. What runs at each step today is the Atlas model

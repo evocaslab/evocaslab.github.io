@@ -20,13 +20,14 @@ The pages were under /tools/<name>/: each old address redirects to the new one (
 releases.atom is still served as a copy, because a feed reader does not follow a meta refresh.
 
 Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
-indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
-check fails on a page without them, on any <script> other than /vendor/ui.js and /search.js on the front and project pages,
-on a <style> element, a style= attribute or an event handler, on a resource (src=, srcset=, <link href=) that is not
-served from this site, on an outside link that stays in the tab, and on a copied mark (logos/*.svg) that could run
-script or load anything.
+indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). Every page
+ends with the Cloudflare Web Analytics beacon (BEACON); ANALYTICS_HOSTS is the whole list of outside hosts a page may
+contact. The check fails on a page without them, on any <script> other than the beacon and, on the front and project
+pages, /vendor/ui.js and /search.js, on a <style> element, a style= attribute or an event handler, on a resource (src=,
+srcset=, <link href=) that is not served from this site, on an outside link that stays in the tab, and on a copied mark
+(logos/*.svg) that could run script or load anything.
 
-Every indexable page also gets a description of 100 to 200 characters and Open Graph and X card tags. A project page has
+Every indexable page also gets a description of 100 to 200 characters, an author and Open Graph and X card tags. A project page has
 its own card (og/<name>.png, with its name and tagline), the other pages the site card (static/og-card.png). The check
 fails on a page without the tags, with a description outside that length, with an og:url that differs from its canonical,
 with a missing or wrong-sized card, or on a project that shares its card. Share sends a project's own page, and each
@@ -63,9 +64,18 @@ BRAND = "EvoCASLab"
 SCHEMA_HOST = "https://schemas.evocaslab.com"
 SECURITY_CONTACT = "mailto:security@evocaslab.com"
 SECURITY_POLICY = "https://github.com/evocaslab/.github/blob/main/SECURITY.md"
+# The allowlist of outside hosts, all for visit counting with Cloudflare Web Analytics (no cookies): host -> why.
+BEACON_HOST = "https://static.cloudflareinsights.com"
+REPORT_HOST = "https://cloudflareinsights.com"
+ANALYTICS_HOSTS = {BEACON_HOST: "serves the beacon script", REPORT_HOST: "takes the beacon's page view report"}
 CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
-    "upgrade-insecure-requests"
+    f"default-src 'none'; script-src 'self' {BEACON_HOST}; style-src 'self'; img-src 'self'; "
+    f"connect-src {REPORT_HOST}; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
+)
+# The snippet Cloudflare gives for docs.evocaslab.com, kept as given; its token is public. Last on every page.
+BEACON = (
+    f"<script type='module' src='{BEACON_HOST}/beacon.min.js' "
+    """data-cf-beacon='{"token": "6fab30e4fcc347219387cbeffeac610c"}'></script>"""
 )
 # vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): the copy button.
 STATIC = (
@@ -87,6 +97,7 @@ CARD_ALT = f"The {BRAND} mark, three crossed orbits around a sun, with the words
 # A preview below the lower bound is refused (LinkedIn Post Inspector asks for it); a longer one is cut off.
 DESCRIPTION_LENGTH = (100, 200)
 SOCIAL_TAGS = (
+    "author",
     "og:title",
     "og:type",
     "og:url",
@@ -352,6 +363,8 @@ def social_meta(page: Page) -> str:
     width, height = CARD_SIZE
     image = esc(page.image or site_card_url())
     tags = (
+        # LinkedIn Post Inspector reports "No author found" without it; the organisation is the author.
+        ("name", "author", BRAND),
         ("property", "og:title", free(page.title)),
         ("property", "og:type", "website"),
         ("property", "og:url", esc(HOST + page.path)),
@@ -422,9 +435,10 @@ def layout(page: Page) -> str:
 <p>Docs for the public projects of <a href="{LAB}">{BRAND}</a> ·
 <a href="/llms.txt">llms.txt</a> · <a href="/.well-known/security.txt">Security</a> ·
 <a href="https://github.com/evocaslab/evocaslab.github.io">Source</a></p>
-<p>Texts CC BY 4.0; the {BRAND} name and logo are not licensed. No cookies, no trackers.
-Links to other sites open in a new tab.</p>
+<p>Texts CC BY 4.0; the {BRAND} name and logo are not licensed. No cookies. Anonymous page-view statistics without
+tracking individuals (Cloudflare Web Analytics). Links to other sites open in a new tab.</p>
 </footer>
+{BEACON}
 </body>
 </html>
 """)
@@ -1347,6 +1361,7 @@ def moved_page(to: str) -> str:
 </head>
 <body>
 <p>This page moved to <a href="{esc(to)}">{HOST}{esc(to)}</a>.</p>
+{BEACON}
 </body>
 </html>
 """
@@ -1404,7 +1419,9 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
 _HEAD_FIRST = re.compile(r"<head>\s*<meta http-equiv=\"Content-Security-Policy\" content=\"([^\"]*)\">")
 _CANONICAL = re.compile(r'<link rel="canonical" href="https://docs\.evocaslab\.com/[^"]*">')
 _NOINDEX = '<meta name="robots" content="noindex">'
-_RESOURCE = re.compile(r'\ssrc(?:set)?="([^"]*)"|<link\s(?![^>]*rel="canonical")[^>]*href="([^"]*)"')
+_RESOURCE = re.compile(
+    r"""\ssrc(?:set)?=["']([^"']*)["']|<link\s(?![^>]*rel="canonical")[^>]*href=["']([^"']*)["']""",
+)
 _OUTSIDE = re.compile(r"url\(\s*['\"]?(?!#)|@import", re.IGNORECASE)
 
 
@@ -1552,8 +1569,12 @@ def check(out: Path) -> list[str]:
         if not _CANONICAL.search(text) and _NOINDEX not in text:
             problems.append(f"{where}: neither rel=canonical on {HOST} nor noindex")
         problems += [f"{where}: {why}" for why in social_problems(text, out)]
+        if text.count(BEACON) != 1 or f"{BEACON}\n</body>" not in text:
+            problems.append(f"{where}: the analytics beacon is missing, changed, repeated or not last in <body>")
         scripted = where.as_posix() == "index.html" or where.parts[0] == "projects"
-        scanned = text.replace(SCRIPT, "", 1) if scripted else text
+        # What is left after the scripts a page may load.
+        scanned = text.replace(BEACON, "", 1)
+        scanned = scanned.replace(SCRIPT, "", 1) if scripted else scanned
         problems += [
             f"{where}: {link['url']} does not open in a new tab"
             for link in _LINK.finditer(text)
@@ -1561,7 +1582,7 @@ def check(out: Path) -> list[str]:
         ]
         if re.search(r"<script|<style|\sstyle=|\son[a-z]+=", scanned, re.IGNORECASE):
             problems.append(f"{where}: inline script, style or event handler")
-        for m in _RESOURCE.finditer(text):
+        for m in _RESOURCE.finditer(scanned):
             url = m.group(1) or m.group(2)
             if not url.startswith("/") or url.startswith("//"):
                 problems.append(f"{where}: resource {url} is not served from this site")

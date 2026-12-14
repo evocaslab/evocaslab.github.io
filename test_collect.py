@@ -314,6 +314,26 @@ class CollectTest(unittest.TestCase):
         ):
             self.assertIsNotNone(build.svg_problem(svg.format(bad)), bad)
 
+    def test_every_page_counts_views_and_contacts_no_other_host(self) -> None:
+        self.assertEqual(set(re.findall(r"https://[^\s;']+", build.CSP)), set(build.ANALYTICS_HOSTS))
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "site"
+            build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
+            for page in out.rglob("*.html"):
+                self.assertEqual(page.read_text(encoding="utf-8").count(build.BEACON), 1, page)
+            front = out / "index.html"
+            good = front.read_text(encoding="utf-8")
+            self.assertIn('<meta name="author" content="EvoCASLab">', good)
+            for broken, why in (
+                (good.replace(build.BEACON, ""), "analytics beacon"),
+                (good.replace("</body>", f"{build.BEACON}\n</body>"), "analytics beacon"),
+                (good.replace("</body>", "<script src='https://example.com/a.js'></script>\n</body>"), "inline script"),
+                (good.replace("</body>", "<img src='https://example.com/a.png' alt=''>\n</body>"), "not served from"),
+                (good.replace('name="author"', 'name="x"'), "no author"),
+            ):
+                front.write_text(broken, encoding="utf-8")
+                self.assertTrue([p for p in build.check(out) if why in p], why)
+
     def test_an_install_command_is_shown_only_when_it_can_be_proven(self) -> None:
         def get(url: str) -> Any:
             if url.endswith("/mine"):
