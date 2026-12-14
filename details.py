@@ -21,13 +21,27 @@ Api = Callable[[str], Any]
 Web = Callable[[str], Any]
 
 MANIFEST_LIMIT = 15
+# Where the repos keep their marks, best first: hand-made and brandforge layouts, atlas's branding/, tgferry's assets/.
 MARKS = (
     "brand/logo-mark.svg",
     "brand/masters/mark.svg",
+    "branding/mark.svg",
     "brand/masters/small-mark.svg",
     "brand/favicon.svg",
+    "branding/favicon.svg",
+    "assets/logo.svg",
 )
-ANIMATED = "brand/logo-mark-animated.svg"
+# A square animation before a lockup (which build.py crops to its tile).
+ANIMATED_MARKS = (
+    "brand/logo-mark-animated.svg",
+    "brand/generated/animated-mark.svg",
+    "branding/mark-animated.svg",
+    "brand/generated/opening.svg",
+    "brand/logo-animated.svg",
+    "brand/generated/animated.svg",
+)
+BRAND_FILES = ("brand/brand.yaml", "branding/brand.yaml")
+WORDS = ("tagline", "mission", "vision")
 _MANIFEST = re.compile(r"^((crates|packages)/[^/]+/)?(Cargo\.toml|pyproject\.toml|package\.json)$")
 _NAME_BLOCK = re.compile(r"^name:[ \t]*(\{[^}\n]*\}|(?:\n[ \t]+[^\n]*)+)", re.MULTILINE)
 _EN = re.compile(r"(?:^|[{,\n])[ \t]*en:[ \t]*([\"']?)([^\"'\n,}]+)\1")
@@ -67,6 +81,50 @@ def brand_name(text: str) -> str | None:
     return found.group(2).strip() if found else None
 
 
+_EN_VALUE = re.compile(r"""(?:^[ \t]*|[{,][ \t]*)en:[ \t]*("(?:\\.|[^"\\\n])*"|'(?:''|[^'\n])*'|[^\n]*)""", re.MULTILINE)
+
+
+def brand_word(text: str, key: str) -> str | None:
+    """The English text under a top-level key of a brand.yaml: `en:` below it or in braces, quoted, plain or folded."""
+    block = re.search(rf"^{key}:[ \t]*(\{{[^\n]*\}}|(?:\n(?:[ \t]+[^\n]*)?)+)", text, re.MULTILINE)
+    found = _EN_VALUE.search(block.group(1)) if block else None
+    if not block or not found:
+        return None
+    body, value = block.group(1), found.group(1).strip()
+    if value.startswith('"'):
+        value = re.sub(r"\\(.)", r"\1", value[1:-1])
+    elif value.startswith("'"):
+        value = value[1:-1].replace("''", "'")
+    elif value[:1] in (">", "|"):
+        value = folded(body[found.end() :])
+    else:
+        value = re.sub(r"\s+#.*$", "", value.split("}", 1)[0] if body.startswith("{") else value)
+    return value.strip() or None
+
+
+def folded(rest: str) -> str:
+    """The indented lines of a YAML block scalar, joined with spaces."""
+    lines = rest.lstrip("\n").split("\n")
+    indent = len(lines[0]) - len(lines[0].lstrip(" "))
+    taken: list[str] = []
+    for line in lines:
+        if not indent or (line.strip() and len(line) - len(line.lstrip(" ")) < indent):
+            break
+        taken.append(line.strip())
+    return " ".join(taken)
+
+
+def brand_text(api: Api, base: str, paths: set[str]) -> str:
+    path = next((p for p in BRAND_FILES if p in paths), None)
+    return (text_of(api, base, path) or "") if path else ""
+
+
+def words(api: Api, base: str, paths: set[str]) -> dict[str, str | None]:
+    """The brand's tagline, mission and vision; None for what the repo does not state."""
+    text = brand_text(api, base, paths)
+    return {key: brand_word(text, key) for key in WORDS}
+
+
 def heading(readme: str) -> str | None:
     """The first level-1 Markdown heading outside a code block, as plain text."""
     fenced = False
@@ -85,9 +143,7 @@ def title(api: Api, base: str, paths: set[str], repo: str) -> str:
 
     A brand name written as an identifier (with "_") gives way to a README heading written as words.
     """
-    named = None
-    if "brand/brand.yaml" in paths:
-        named = brand_name(text_of(api, base, "brand/brand.yaml") or "")
+    named = brand_name(brand_text(api, base, paths))
     if named and "_" not in named:
         return named
     first = heading(text_of(api, base, "README.md") or "") if "README.md" in paths else None
@@ -97,11 +153,12 @@ def title(api: Api, base: str, paths: set[str], repo: str) -> str:
 
 
 def mark(api: Api, base: str, paths: set[str]) -> tuple[str | None, str | None]:
-    """The (still, animated) SVG mark in the repo's brand/ folder; either may be missing."""
+    """The (still, animated) SVG mark of the repo; either may be missing. An animation without a still mark is both."""
     still_path = next((p for p in MARKS if p in paths), None)
+    animated_path = next((p for p in ANIMATED_MARKS if p in paths), None)
     still = text_of(api, base, still_path) if still_path else None
-    animated = text_of(api, base, ANIMATED) if ANIMATED in paths else None
-    return still, animated
+    animated = text_of(api, base, animated_path) if animated_path else None
+    return still or animated, animated
 
 
 def ci_state(api: Api, base: str, branch: str) -> str | None:
@@ -157,11 +214,8 @@ def published(get: Web, registry: str, package: str, repo: str) -> dict[str, Any
     return entry if ours((entry.get("repository") or {}).get("url"), repo) else None
 
 
-def package_downloads(get: Web, registry: str, package: str, repo: str) -> int | None:
+def package_downloads(get: Web, registry: str, package: str, entry: dict[str, Any]) -> int:
     """Downloads of one published package: all time on crates.io, the last month on PyPI and npm."""
-    entry = published(get, registry, package, repo)
-    if entry is None:
-        return None
     if registry == "crates.io":
         return int(entry["downloads"])
     if registry == "PyPI":
@@ -221,7 +275,10 @@ PAGES = {
 
 
 def downloads(api: Api, get: Web, base: str, paths: set[str], repo: str) -> list[dict[str, Any]]:
-    """One entry per registry that publishes a package of this repo and reports more than zero downloads."""
+    """One entry per registry that publishes a package of this repo, zero downloads included.
+
+    The count is None when the registry's statistics do not answer: the package is still shown as published.
+    """
     manifests = sorted((p for p in paths if _MANIFEST.match(p)), key=lambda p: (p.count("/"), p))
     totals: dict[str, dict[str, Any]] = {}
     for path in manifests[:MANIFEST_LIMIT]:
@@ -229,12 +286,15 @@ def downloads(api: Api, get: Web, base: str, paths: set[str], repo: str) -> list
         if not found:
             continue
         registry, package = found
-        count = quiet(lambda: package_downloads(get, registry, package, repo))
-        if count:
-            entry = totals.setdefault(
-                registry, {"registry": registry, "count": 0, "url": PAGES[registry].format(package)},
-            )
-            entry["count"] += count
+        listed = quiet(lambda: published(get, registry, package, repo))
+        if listed is None:
+            continue
+        count = quiet(lambda: package_downloads(get, registry, package, listed))
+        entry = totals.setdefault(
+            registry, {"registry": registry, "count": None, "url": PAGES[registry].format(package)},
+        )
+        if count is not None:
+            entry["count"] = (entry["count"] or 0) + count
     return list(totals.values())
 
 
@@ -309,22 +369,46 @@ def release_note(body: str, skip: re.Pattern[str]) -> str | None:
     return None
 
 
-WEEKS = 12
+DAYS, WEEKS, MONTHS = 30, 12, 12
+
+
+def month_start(now: datetime, back: int) -> datetime:
+    """Midnight of the first day of the month BACK months before NOW's."""
+    year, month = divmod(now.year * 12 + now.month - 1 - back, 12)
+    return now.replace(year=year, month=month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
 def activity(now: datetime, commits: list[str], releases: list[str]) -> dict[str, Any]:
-    """Commits and releases per week for the last WEEKS weeks (oldest first), and the 30-day commit count."""
+    """Commits and releases per calendar day, week of seven days and calendar month (oldest first), in NOW's zone.
 
-    def ages(stamps: list[str]) -> list[int]:
-        return [(now - datetime.fromisoformat(s.replace("Z", "+00:00"))).days for s in stamps]
+    With them the 30-day commit count and the number of releases ever.
+    """
 
-    committed, released = ages(commits), ages(releases)
-    weeks = [
-        {
-            "start": (now - timedelta(days=7 * back + 6)).strftime("%Y-%m-%d"),
-            "commits": sum(1 for age in committed if max(age, 0) // 7 == back),
-            "releases": sum(1 for age in released if max(age, 0) // 7 == back),
-        }
-        for back in reversed(range(WEEKS))
-    ]
-    return {"weeks": weeks, "commits_30d": sum(1 for age in committed if age < 30), "releases_total": len(releases)}
+    def moments(stamps: list[str]) -> list[datetime]:
+        return [datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(now.tzinfo) for s in stamps]
+
+    committed, released = moments(commits), moments(releases)
+
+    def series(starts: list[datetime], place: Callable[[datetime], int]) -> list[dict[str, Any]]:
+        """PLACE says how many slots back a moment lies; STARTS are the slots' first days, oldest first."""
+        made, shipped = [place(m) for m in committed], [place(m) for m in released]
+        return [
+            {"start": start.strftime("%Y-%m-%d"), "commits": made.count(back), "releases": shipped.count(back)}
+            for back, start in zip(reversed(range(len(starts))), starts, strict=True)
+        ]
+
+    def age(moment: datetime) -> int:
+        return max((now.date() - moment.date()).days, 0)
+
+    return {
+        "days": series([now - timedelta(days=back) for back in reversed(range(DAYS))], age),
+        "weeks": series(
+            [now - timedelta(days=7 * back + 6) for back in reversed(range(WEEKS))], lambda m: age(m) // 7,
+        ),
+        "months": series(
+            [month_start(now, back) for back in reversed(range(MONTHS))],
+            lambda m: max((now.year - m.year) * 12 + now.month - m.month, 0),
+        ),
+        "commits_30d": sum(1 for m in committed if age(m) < DAYS),
+        "releases_total": len(releases),
+    }

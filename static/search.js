@@ -31,6 +31,25 @@
   }
 })();
 
+// A chart is one Tab stop, on its last bar; arrow keys, Home and End move between its bars. Without this file every bar
+// is a Tab stop. style.css shows the value of the hovered or focused bar.
+(() => {
+  for (const chart of document.querySelectorAll(".chart")) {
+    const slots = [...chart.querySelectorAll(".slot")];
+    const stop = (at) => slots.forEach((slot, i) => slot.setAttribute("tabindex", i === at ? "0" : "-1"));
+    stop(slots.length - 1);
+    chart.addEventListener("keydown", (event) => {
+      const at = slots.indexOf(event.target);
+      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: slots.length - 1 }[event.key];
+      if (at < 0 || to === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      const next = Math.min(Math.max(to, 0), slots.length - 1);
+      stop(next);
+      slots[next].focus();
+    });
+  }
+})();
+
 (() => {
   const finder = document.getElementById("finder");
   const input = document.getElementById("q");

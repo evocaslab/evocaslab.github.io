@@ -543,6 +543,104 @@ kbd {
   font-size: 12px;
 }
 
+.chart .hit {
+  fill: transparent;
+}
+
+.slot:hover .hit,
+.slot:focus .hit {
+  fill: var(--line);
+}
+
+.slot:focus {
+  outline: none;
+}
+
+.slot:focus-visible .hit {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.chart .value {
+  visibility: hidden;
+  fill: var(--fg);
+  font-weight: 600;
+}
+
+.slot:hover .value,
+.slot:focus .value {
+  visibility: visible;
+}
+
+/* One readout at a time: the pointer wins over the focused bar. */
+.chart:has(.slot:hover) .slot:focus:not(:hover) .value {
+  visibility: hidden;
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+
+.periods legend {
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.periods label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+/* The period switch needs no script. A browser without :has() shows all three. */
+.activity:has(#period-days:checked) .period:not(.period-days),
+.activity:has(#period-weeks:checked) .period:not(.period-weeks),
+.activity:has(#period-months:checked) .period:not(.period-months) {
+  display: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tagline {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.card-head h3 a {
+  color: inherit;
+}
+
+.tool-page h1 {
+  margin: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tool-page h2 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.tool-page h2 + p {
+  margin-top: 0;
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   color: var(--muted);

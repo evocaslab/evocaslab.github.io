@@ -4,6 +4,9 @@
     {
       "name": "example",
       "title": "An example tool",
+      "tagline": "Small example",
+      "mission": "Show what a tool page holds.",
+      "vision": "A build check that sees every part.",
       "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\"/></svg>",
       "mark_animated": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><circle cx=\"4\" cy=\"4\" r=\"3\"/></svg>",
       "language": "Rust",
@@ -13,7 +16,11 @@
       "stars": 2,
       "license": "MIT",
       "ci": "passing",
-      "downloads": [{"registry": "crates.io", "count": 1200, "url": "https://crates.io/crates/example"}],
+      "downloads": [
+        {"registry": "crates.io", "count": 1200, "url": "https://crates.io/crates/example"},
+        {"registry": "PyPI", "count": 0, "url": "https://pypi.org/project/example/"},
+        {"registry": "npm", "count": null, "url": "https://www.npmjs.com/package/example"}
+      ],
       "description": "A made-up tool for the build check.",
       "repo": "https://github.com/evocaslab/example",
       "guide": "https://docs.evocaslab.com/example/",
@@ -45,6 +52,14 @@
     }
   ],
   "activity": {
+    "days": [
+      {"start": "2026-01-01", "commits": 1, "releases": 1},
+      {"start": "2026-01-02", "commits": 0, "releases": 0}
+    ],
+    "months": [
+      {"start": "2025-12-01", "commits": 6, "releases": 0},
+      {"start": "2026-01-01", "commits": 1, "releases": 1}
+    ],
     "weeks": [
       {"start": "2025-12-20", "commits": 0, "releases": 0},
       {"start": "2025-12-27", "commits": 7, "releases": 1}

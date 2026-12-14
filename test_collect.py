@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-import unittest
+import base64
 import json
+import tempfile
+import unittest
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -69,17 +71,97 @@ class CollectTest(unittest.TestCase):
 
         mine = get("https://github.com/evocaslab/tool")
         other = get("https://github.com/evocaslab/tool-two")
-        self.assertEqual(details.package_downloads(mine, "crates.io", "tool", "tool"), 7)
-        self.assertIsNone(details.package_downloads(other, "crates.io", "tool", "tool"))
+        self.assertIsNotNone(details.published(mine, "crates.io", "tool", "tool"))
+        self.assertIsNone(details.published(other, "crates.io", "tool", "tool"))
 
-    def test_a_failed_download_source_is_left_out(self) -> None:
+    def test_a_published_package_is_shown_whatever_its_number(self) -> None:
         def api(_path: str) -> Any:
-            return {"content": "W3BhY2thZ2VdCm5hbWUgPSAidG9vbCIK"}  # [package] name = "tool"
+            return {"content": "W3Byb2plY3RdCm5hbWUgPSAidG9vbCIK"}  # [project] name = "tool"
 
-        def get(_url: str) -> Any:
-            raise OSError("down")
+        def get(statistics: Any) -> Any:
+            def answer(url: str) -> Any:
+                if url.startswith("https://pypi.org/"):
+                    return {"info": {"project_urls": {"Source": "https://github.com/evocaslab/tool"}}}
+                if statistics is None:
+                    raise OSError("down")
+                return {"data": {"last_month": statistics}}
 
-        self.assertEqual(details.downloads(api, get, "repos/x/tool", {"Cargo.toml"}, "tool"), [])
+            return answer
+
+        def counts(web: Any) -> list[int | None]:
+            return [d["count"] for d in details.downloads(api, web, "repos/x/tool", {"pyproject.toml"}, "tool")]
+
+        def nothing(_url: str) -> Any:
+            raise OSError("not published")
+
+        self.assertEqual((counts(get(0)), counts(get(None)), counts(nothing)), ([0], [None], []))
+        shown = build.badges({"downloads": [{"registry": "PyPI", "count": 0, "url": "https://pypi.org/project/x/"}]})
+        self.assertIn("<span>PyPI 0</span>", shown)
+
+    def test_brand_words(self) -> None:
+        text = (
+            'name:\n  en: x\ntagline:\n  uk: "ні"\n  en: "Say: \\"hi\\", twice"\n'
+            "mission: {en: 'It''s small', uk: x}\nvision:\n  en: >-\n    One line\n    and two.\n  uk: y\n"
+        )
+        self.assertEqual(
+            [details.brand_word(text, key) for key in details.WORDS],
+            ['Say: "hi", twice', "It's small", "One line and two."],
+        )
+        self.assertIsNone(details.brand_word("tagline:\n  uk: x\nvision:\n  en: y\n", "tagline"))
+
+    def test_marks_are_found_in_every_layout(self) -> None:
+        def api(path: str) -> Any:
+            return {"content": base64.b64encode(path.encode()).decode()}
+
+        def found(*paths: str) -> tuple[str | None, str | None]:
+            still, animated = details.mark(api, "repos/x/y", set(paths))
+            return (
+                still and still.removeprefix("repos/x/y/contents/"),
+                animated and animated.removeprefix("repos/x/y/contents/"),
+            )
+
+        for path in details.ANIMATED_MARKS:
+            self.assertEqual(found(path), (path, path), path)
+        for path in details.MARKS:
+            self.assertEqual(found(path), (path, None), path)
+
+    def test_a_lockup_is_cut_to_its_tile_and_plays_once(self) -> None:
+        lockup = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 120" width="380">'
+            '<style>a{animation:p 1s infinite}</style><rect width="120" height="120"/>'
+            '<animate repeatCount="indefinite"/></svg>'
+        )
+        served = build.served_mark(lockup, animated=True)
+        self.assertIn('viewBox="0 0 120 120" width="120"', served)
+        self.assertIn('repeatCount="1"', served)
+        self.assertNotIn("infinite", served)
+        self.assertNotIn("indefinite", served)
+        wide = '<svg viewBox="0 0 380 120"><path d="M0 0"/></svg>'
+        self.assertEqual(build.served_mark(wide, animated=False), wide)
+
+    def test_links_that_leave_the_site_open_in_a_new_tab(self) -> None:
+        page = build.new_tabs(
+            '<a href="https://github.com/x">out</a><a href="https://docs.evocaslab.com/x/">in</a>'
+            '<a class="b" aria-label="3 stars" href="https://github.com/y">3</a>'
+        )
+        self.assertEqual(page.count('target="_blank" rel="noopener"'), 2)
+        self.assertIn('<a href="https://docs.evocaslab.com/x/">in</a>', page)
+        self.assertIn('aria-label="3 stars (opens in a new tab)"', page)
+        self.assertIn('out<span class="sr-only"> (opens in a new tab)</span></a>', page)
+
+    def test_the_build_makes_a_page_per_tool_and_passes_its_own_check(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "site"
+            build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
+            self.assertEqual(build.check(out), [])
+            page = (out / "tools" / "example" / "index.html").read_text(encoding="utf-8")
+            for text in ("Small example", "<h2>Mission</h2>", "A build check that sees every part."):
+                self.assertIn(text, page)
+            front = (out / "index.html").read_text(encoding="utf-8")
+            for text in ('href="/tools/example/"', "Small example", 'id="period-months"', 'aria-label="2026-01: 1 commit"'):
+                self.assertIn(text, front)
+            (out / "index.html").write_text(front.replace(build.NEW_TAB, ""), encoding="utf-8")
+            self.assertTrue([p for p in build.check(out) if "new tab" in p])
 
     def test_marks_that_could_run_or_load_are_refused(self) -> None:
         svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
@@ -91,6 +173,9 @@ class CollectTest(unittest.TestCase):
             '<image href="https://example.com/a.png"/>',
             '<rect fill="url(https://example.com/a)"/>',
             "<style>@import 'a.css';</style>",
+            '<a href="#x"><text>go</text></a>',
+            '<set attributeName="href" to="javascript:x()"/>',
+            '<animate attributeName="xlink:href" values="#a;#b"/>',
         ):
             self.assertIsNotNone(build.svg_problem(svg.format(bad)), bad)
 
@@ -113,6 +198,10 @@ class CollectTest(unittest.TestCase):
         self.assertIsNone(details.release_note("**Full Changelog**: https://x", collect._INTERNAL))
         week = details.activity(datetime(2026, 3, 1, tzinfo=UTC), ["2026-02-28T00:00:00Z", "2026-01-01T00:00:00Z"], [])
         self.assertEqual((week["commits_30d"], week["weeks"][-1]["commits"], len(week["weeks"])), (1, 1, 12))
+        self.assertEqual((len(week["days"]), week["days"][-2]["start"], week["days"][-2]["commits"]), (30, "2026-02-28", 1))
+        months = week["months"]
+        self.assertEqual((len(months), months[0]["start"], months[-1]["start"]), (12, "2025-04-01", "2026-03-01"))
+        self.assertEqual([m["commits"] for m in months[-3:]], [1, 1, 0])
 
     def test_every_tool_appears_once_and_unlisted_ones_under_other(self) -> None:
         layout = {"pinned": ["b"], "group": [{"id": "g", "title": "G", "tools": ["a", "b", "gone"]}]}
