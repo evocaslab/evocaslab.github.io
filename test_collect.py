@@ -196,7 +196,7 @@ class CollectTest(unittest.TestCase):
                 'command="show-modal" commandfor="example-details" hidden',
                 '<dialog class="quick-look" id="example-details"',
                 'command="close"',
-                'data-project="example"',
+                'data-url="https://docs.evocaslab.com/projects/example/"',
                 'rel="alternate" type="application/atom+xml" title="EvoCASLab releases" href="/releases.atom"',
             ):
                 self.assertIn(text, front)
@@ -209,6 +209,37 @@ class CollectTest(unittest.TestCase):
                 self.assertIn("An example tool v1.0.0", text)
                 self.assertIn("&amp;lt;tags&amp;gt;", text)
             self.assertIsNotNone(build.feed_problem("<feed/>"))
+
+    def test_share_sends_the_project_page_and_a_release_has_its_own_link(self) -> None:
+        tool = {"name": "a", "title": "A [x]", "tagline": "one\nline", "install": "uv add a --x=1", "releases": []}
+        button = build.share_button(tool, "text", "A [x]")
+        for text in (
+            'data-url="https://docs.evocaslab.com/projects/a/"',
+            r'data-markdown="[A \[x\]](https://docs.evocaslab.com/projects/a/): one line"',
+            'data-install="uv add a --x&#61;1"',
+        ):
+            self.assertIn(text, button)
+        self.assertNotIn("data-install", build.share_button({"name": "a"}, "text", "a"))
+        section = build.release_section({"name": "a", "releases": [{"tag": "v1.0.0", "date": "2026-01-01"}]})
+        self.assertIn('data-url="https://docs.evocaslab.com/projects/a/#v1.0.0"', section)
+
+    def test_every_indexable_page_has_a_link_preview(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "site"
+            build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
+            front = out / "index.html"
+            good = front.read_text(encoding="utf-8")
+            self.assertEqual(build.social_problems(good, out), [])
+            own = 'property="og:url" content="https://docs.evocaslab.com/"'
+            for broken, why in (
+                (good.replace('property="og:title"', 'property="x"'), "no og:title"),
+                (good.replace(own, own.replace('.com/"', '.com/x"')), "differs from the canonical"),
+                (good.replace('content="630"', 'content="600"'), "not 1200 x 630"),
+                (good.replace("/og-card.png", "/gone.png"), "is not a file of this site"),
+            ):
+                front.write_text(broken, encoding="utf-8")
+                self.assertTrue([p for p in build.check(out) if why in p], why)
+            self.assertNotIn("og:", (out / "404.html").read_text(encoding="utf-8"))
 
     def test_old_tool_addresses_still_answer(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

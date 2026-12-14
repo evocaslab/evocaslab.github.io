@@ -1,7 +1,7 @@
 # evocaslab.github.io
 
 The root of <https://docs.evocaslab.com/>: one card per public EvoCASLab project (description, status, docs and source
-links, a Details dialog and a Share button), each project's release notes grouped by change type with Atom feeds
+links, a Details dialog and a Share button that sends the project's page), each project's release notes grouped by change type with a link per release and Atom feeds
 (`/releases.atom`, `/projects/<name>/releases.atom`), the published schemas, and links back to <https://evocaslab.com>. Each project's own docs are its repo's Pages
 site at `https://docs.evocaslab.com/<name>/`. A project's page is `/projects/<name>/` (releases at `#releases`); the
 former `/tools/<name>/` redirects there and its `releases.atom` is still served.
@@ -32,9 +32,12 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   python3 -m http.server -d _site 8000
   ```
 
+- `og_card.py`: draws `static/og-card.png`, the one card of every page's link preview, from the favicon
+  (`just dev-og-card`; commit the result). The check asks every indexable page for its Open Graph and X card tags.
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
 - `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
-- `static/search.js`: the Details and Share buttons, search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
+- `static/search.js`: the Details and Share buttons (the system's share sheet, else a menu that copies the link,
+  Markdown or the install command), the release links, search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
   state in `?q=&starter=&kind=&lang=&tag=&sort=`), and arrow keys between the bars of an activity chart. The topic
   filter and tags come from each repo's GitHub topics.
 - Activity charts (commits and releases) for the last 30 days, 12 weeks or 12 months: the period switch and the value

@@ -32,8 +32,25 @@
 })();
 
 // Details opens the card's dialog by the button's own command; showModal() covers a browser without invoker commands.
-// Share hands the card's address to the system's share sheet, else copies it.
+// Share hands a project's own page to the system's share sheet, else opens a small copy menu; a release has a button
+// that copies its link. The status line says what was copied, and shows the text where the clipboard is refused.
 (() => {
+  const timers = new WeakMap();
+  const copy = async (status, text, said) => {
+    clearTimeout(timers.get(status));
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      status.textContent = text;
+      return;
+    }
+    status.textContent = said;
+    timers.set(
+      status,
+      setTimeout(() => (status.textContent = ""), 4000),
+    );
+  };
+
   for (const button of document.querySelectorAll("button.quick")) {
     if (!("commandForElement" in HTMLButtonElement.prototype)) {
       const dialog = document.getElementById(button.getAttribute("commandfor"));
@@ -45,28 +62,64 @@
 
   for (const button of document.querySelectorAll("button.share")) {
     const status = button.nextElementSibling;
-    const url = `https://docs.evocaslab.com/#${button.dataset.project}`;
-    let timer = 0;
+    const { title, url, markdown, install } = button.dataset;
+    const menu = document.createElement("span");
+    menu.className = "share-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", `Share ${title}`);
+    const show = (open) => {
+      menu.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+    };
+    for (const [name, text, said] of [
+      ["Copy link", url, "Link copied"],
+      ["Copy Markdown", markdown, "Markdown copied"],
+      ["Copy install command", install, "Install command copied"],
+    ]) {
+      if (!text) continue;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "button";
+      item.textContent = name;
+      item.addEventListener("click", () => {
+        show(false);
+        button.focus();
+        copy(status, text, said);
+      });
+      menu.append(item);
+    }
+    menu.hidden = true;
+    status.after(menu);
+    if (!navigator.share) button.setAttribute("aria-expanded", "false");
+
+    // Escape closes the menu and goes no further: on the front page it would also clear the search.
+    const escape = (event) => {
+      if (event.key !== "Escape" || menu.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      show(false);
+      button.focus();
+    };
+    button.addEventListener("keydown", escape);
+    menu.addEventListener("keydown", escape);
+
     button.addEventListener("click", async () => {
       if (navigator.share) {
         try {
-          await navigator.share({ title: button.dataset.title, url });
+          await navigator.share({ title, url });
           return;
         } catch (error) {
           if (error.name === "AbortError") return; // the reader closed the sheet
         }
       }
-      try {
-        await navigator.clipboard.writeText(url);
-        status.textContent = "Link copied";
-      } catch {
-        status.textContent = url;
-      }
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (status.textContent !== url) status.textContent = "";
-      }, 4000);
+      status.textContent = "";
+      show(menu.hidden);
     });
+    button.hidden = false;
+  }
+
+  for (const button of document.querySelectorAll("button.copy-link")) {
+    button.addEventListener("click", () => copy(button.nextElementSibling, button.dataset.url, "Release link copied"));
     button.hidden = false;
   }
 })();

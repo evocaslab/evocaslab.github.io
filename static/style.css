@@ -669,6 +669,21 @@ button.button {
   display: none;
 }
 
+.share-menu {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 0.5rem;
+}
+
+.release-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
 .quick-look {
   width: min(34rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);

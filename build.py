@@ -25,6 +25,10 @@ on a <style> element, a style= attribute or an event handler, on a resource (src
 served from this site, on an outside link that stays in the tab, and on a copied mark (logos/*.svg) that could run
 script or load anything.
 
+Every indexable page also gets Open Graph and X card tags with one site card (static/og-card.png, drawn by og_card.py);
+the check fails on a page without them, with an og:url that differs from its canonical, or with a missing or wrong-sized
+card. Share sends a project's own page, and each release has a link of its own.
+
 Both scripts are progressive enhancement: the page is complete without them, and their controls stay hidden. How the
 cards are grouped, pinned and ordered is in site.toml.
 """
@@ -41,8 +45,12 @@ import tomllib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cache
+from hashlib import sha256
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 HOST = "https://docs.evocaslab.com"
@@ -56,7 +64,38 @@ CSP = (
     "upgrade-insecure-requests"
 )
 # vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): the copy button.
-STATIC = ("vendor/ui.css", "style.css", "vendor/ui.js", "search.js", "mark-default.svg", "favicon.svg", "favicon.ico")
+STATIC = (
+    "vendor/ui.css",
+    "style.css",
+    "vendor/ui.js",
+    "search.js",
+    "mark-default.svg",
+    "favicon.svg",
+    "favicon.ico",
+    "og-card.png",
+)
+# The picture a shared link shows, the same for every page (og_card.py draws it).
+CARD = "og-card.png"
+CARD_SIZE = (1200, 630)
+CARD_LIMIT = 1_000_000  # bytes
+CARD_ALT = f"The {BRAND} mark, three crossed orbits around a sun, beside the words {BRAND} docs"
+SOCIAL_TAGS = (
+    "og:title",
+    "og:type",
+    "og:url",
+    "og:description",
+    "og:site_name",
+    "og:image",
+    "og:image:width",
+    "og:image:height",
+    "og:image:type",
+    "og:image:alt",
+    "twitter:card",
+    "twitter:title",
+    "twitter:description",
+    "twitter:image",
+    "twitter:image:alt",
+)
 # The only scripts a page may load, and only the front and project pages.
 SCRIPT = '<script src="/vendor/ui.js" defer></script>\n<script src="/search.js" defer></script>'
 SORTS = (
@@ -289,13 +328,44 @@ def new_tabs(document: str) -> str:
     return _LINK.sub(one, document)
 
 
+@cache
+def card_url() -> str:
+    """The card's address. It carries a hash of the file: platforms keep a preview by URL, so a new card needs a new one."""
+    return f"{HOST}/{CARD}?v={sha256((HERE / 'static' / CARD).read_bytes()).hexdigest()[:8]}"
+
+
+def social_meta(page: Page) -> str:
+    """Open Graph and X card tags of an indexable page (HQ web-metadata-and-link-previews)."""
+    width, height = CARD_SIZE
+    image = esc(card_url())
+    tags = (
+        ("property", "og:title", free(page.title)),
+        ("property", "og:type", "website"),
+        ("property", "og:url", esc(HOST + page.path)),
+        ("property", "og:description", free(page.description)),
+        ("property", "og:site_name", f"{BRAND} docs"),
+        ("property", "og:locale", "en_US"),
+        ("property", "og:image", image),
+        ("property", "og:image:width", width),
+        ("property", "og:image:height", height),
+        ("property", "og:image:type", "image/png"),
+        ("property", "og:image:alt", free(CARD_ALT)),
+        ("name", "twitter:card", "summary_large_image"),
+        ("name", "twitter:title", free(page.title)),
+        ("name", "twitter:description", free(page.description)),
+        ("name", "twitter:image", image),
+        ("name", "twitter:image:alt", free(CARD_ALT)),
+    )
+    return "".join(f'\n<meta {kind}="{key}" content="{value}">' for kind, key, value in tags)
+
+
 def layout(page: Page) -> str:
     def nav_link(key: str, href: str, label: str) -> str:
         current = ' aria-current="page"' if page.nav == key else ""
         return f'<li><a href="{href}"{current}>{mdi(key)}{label}</a></li>'
 
     head_meta = (
-        f'<link rel="canonical" href="{HOST}{page.path}">'
+        f'<link rel="canonical" href="{HOST}{page.path}">{social_meta(page)}'
         if page.index
         else '<meta name="robots" content="noindex">'
     )
@@ -548,6 +618,28 @@ def old_path(tool: dict[str, Any]) -> str:
     return f"/tools/{tool['name']}/"
 
 
+def summary(tool: dict[str, Any], text: str) -> str:
+    """One line about a project: its tagline, else its card text, else that it is one of ours."""
+    title = str(tool.get("title") or tool["name"])
+    line = str(tool.get("tagline") or "") or plain(text)
+    return " ".join(line.split()) or f"{title}, a {BRAND} project."
+
+
+def share_button(tool: dict[str, Any], text: str, title: str) -> str:
+    """Share sends the project's own page; search.js shows the button and, without a share sheet, a copy menu."""
+    url = HOST + tool_path(tool)
+    label = title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+    markdown_link = f"[{label}]({url}): {summary(tool, text)}"
+    command = str(tool.get("install") or "")
+    install = f' data-install="{free(command)}"' if command else ""
+    return (
+        f'<button type="button" class="button share" data-title="{free(title)}" data-url="{free(url)}"'
+        f' data-markdown="{free(markdown_link)}"{install} aria-label="Share {free(title)}" hidden>'
+        f"{mdi('share')}Share</button>"
+        '<span class="share-status" role="status"></span>'
+    )
+
+
 def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
     """The card's Details and Share buttons and the dialog Details opens; search.js shows the buttons."""
     name = esc(tool["name"])
@@ -566,9 +658,7 @@ def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
     return (
         f'<button type="button" class="button quick" command="show-modal" commandfor="{name}-details" hidden>'
         f"{mdi('readme')}Details</button>"
-        f'<button type="button" class="button share" data-project="{name}" data-title="{free(title)}"'
-        f' aria-label="Share {free(title)}" hidden>{mdi("share")}Share</button>'
-        '<span class="share-status" role="status"></span>'
+        f"{share_button(tool, text, title)}"
         f"""
 <dialog class="quick-look" id="{name}-details" aria-labelledby="{name}-details-title">
 <div class="dialog-head">
@@ -622,6 +712,7 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
     lead = f'\n<p class="lead">{free(tagline)}</p>' if tagline else ""
     repo_name = f'\n<p class="repo-name"><code>{name}</code></p>' if title != tool["name"] else ""
     text = str(text or tool.get("description") or "")
+    share = share_button(tool, text, title)
     stated = "".join(
         f"\n<h2>{heading}</h2>\n<p>{free(value)}</p>"
         for key, heading in (("mission", "Mission"), ("vision", "Vision"))
@@ -637,14 +728,14 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
 </div>{lead}
 {badges(tool)}
 <p>{markdown(text)}</p>
-<div class="actions">{action_links(tool)}{card_details(tool)}</div>{extra_links(tool)}{stated}{tag_list(tool)}
+<div class="actions">{action_links(tool)}{share}{card_details(tool)}</div>{extra_links(tool)}{stated}{tag_list(tool)}
 </article>{release_section(tool)}"""
     feeds = ((feed_path(tool), f"{title} releases"),) if tool.get("releases") else ()
     return Page(
         tool_path(tool),
         f"{tool_path(tool).lstrip('/')}index.html",
         f"{title} · {BRAND} docs",
-        tagline or plain(text),
+        summary(tool, text),
         body,
         script=True,
         feeds=(*feeds, ALL_FEED),
@@ -679,10 +770,15 @@ def release_section(tool: dict[str, Any]) -> str:
         url = https(release.get("url"))
         link = f' · <a href="{esc(url)}">{tag} on GitHub</a>' if url else ""
         notes = release_notes(release, "h4") or '<p class="empty">No notes for this version.</p>'
+        address = free(f"{HOST}{tool_path(tool)}#{release['tag']}")
         versions.append(
             f'<section class="version" id="{tag}" aria-labelledby="{tag}-title">\n'
             f'<h3 id="{tag}-title"><a href="#{tag}">{tag}</a></h3>\n'
-            f"<p>{day(release['date'])}{link}</p>\n{notes}\n</section>"
+            f"<p>{day(release['date'])}{link}</p>\n"
+            f'<p class="release-link"><button type="button" class="button copy-link" data-url="{address}"'
+            f' aria-label="Link to this release: {tag}" hidden>Link to this release</button>'
+            '<span class="share-status" role="status"></span></p>\n'
+            f"{notes}\n</section>"
         )
     return (
         '\n<section class="releases" aria-labelledby="releases">\n<h2 id="releases">Releases</h2>\n'
@@ -1268,6 +1364,57 @@ def feed_problem(text: str) -> str | None:
     return "two entries with one id" if len(ids) != len(set(ids)) else None
 
 
+class _Head(HTMLParser):
+    """The metadata of a page: its meta tags by property or name, its canonical and whether it only redirects."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.meta: dict[str, str] = {}
+        self.canonical = ""
+        self.redirect = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = {key: value or "" for key, value in attrs}
+        if tag == "meta":
+            if key := found.get("property") or found.get("name"):
+                self.meta[key] = found.get("content", "")
+            self.redirect = self.redirect or found.get("http-equiv") == "refresh"
+        elif tag == "link" and found.get("rel") == "canonical":
+            self.canonical = found.get("href", "")
+
+
+def png_size(data: bytes) -> tuple[int, int] | None:
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(data[16:20]), int.from_bytes(data[20:24])
+
+
+def social_problems(text: str, out: Path) -> list[str]:
+    """What a page's link preview lacks. A noindex page and a redirect to another page need none."""
+    head = _Head()
+    head.feed(text)
+    if head.redirect or "noindex" in head.meta.get("robots", ""):
+        return []
+    meta = head.meta
+    problems = [f"no {key}" for key in SOCIAL_TAGS if not meta.get(key)]
+    if meta.get("og:url") and meta["og:url"] != head.canonical:
+        problems.append(f"og:url {meta['og:url']} differs from the canonical {head.canonical or '(none)'}")
+    for key in ("og:image", "twitter:image"):
+        if not (url := meta.get(key)):
+            continue
+        image = out / urlsplit(url).path.lstrip("/")
+        if not url.startswith(f"{HOST}/") or not image.is_file():
+            problems.append(f"{key} {url} is not a file of this site")
+            continue
+        data = image.read_bytes()
+        declared = (meta.get("og:image:width"), meta.get("og:image:height"))
+        if png_size(data) != CARD_SIZE or declared != tuple(map(str, CARD_SIZE)):
+            problems.append(f"{key}: the card and its tags are not {CARD_SIZE[0]} x {CARD_SIZE[1]} PNG")
+        if len(data) >= CARD_LIMIT:
+            problems.append(f"{key}: the card is {len(data)} bytes, at most {CARD_LIMIT - 1}")
+    return problems
+
+
 def check(out: Path) -> list[str]:
     problems: list[str] = []
     if not (out / "releases.atom").is_file():
@@ -1286,6 +1433,7 @@ def check(out: Path) -> list[str]:
             problems.append(f"{where}: the CSP meta tag is missing, changed or not first in <head>")
         if not _CANONICAL.search(text) and _NOINDEX not in text:
             problems.append(f"{where}: neither rel=canonical on {HOST} nor noindex")
+        problems += [f"{where}: {why}" for why in social_problems(text, out)]
         scripted = where.as_posix() == "index.html" or where.parts[0] == "projects"
         scanned = text.replace(SCRIPT, "", 1) if scripted else text
         problems += [
