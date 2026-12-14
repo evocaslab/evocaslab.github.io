@@ -161,10 +161,18 @@ def mark(api: Api, base: str, paths: set[str]) -> tuple[str | None, str | None]:
     return still or animated, animated
 
 
-def ci_state(api: Api, base: str, branch: str) -> str | None:
-    """ "failing" or "passing" from the check runs of the default branch's head; None when there are none or any runs."""
-    runs = (api(f"{base}/commits/{branch}/check-runs?per_page=100") or {}).get("check_runs") or []
-    ended = [r.get("conclusion") for r in runs]
+def ci_state(api: Api, base: str, head: str) -> str | None:
+    """ "failing" or "passing" from the workflow runs of the default branch's head commit; None when there are none or any
+    still runs.
+
+    Runs, not their jobs: a run that succeeds with a job allowed to fail has passed. Of the same workflow started the
+    same way, only the newest run counts.
+    """
+    runs = (api(f"{base}/actions/runs?head_sha={head}&per_page=100") or {}).get("workflow_runs") or []
+    latest: dict[tuple[Any, ...], Any] = {}
+    for run in runs:  # newest first
+        latest.setdefault((run.get("workflow_id"), run.get("event"), run.get("head_branch")), run.get("conclusion"))
+    ended = list(latest.values())
     if any(c in _FAILED for c in ended):
         return "failing"
     if "success" in ended and all(c in ("success", "neutral", "skipped") for c in ended):
@@ -344,8 +352,26 @@ _NOISE = re.compile(r"^((chore|ci|docs|backlog|test|build|style|refactor)(\([^)]
 _BULLET = re.compile(r"^(?:[-*+]|\d+\.) +")
 
 
-def release_note(body: str, skip: re.Pattern[str]) -> str | None:
-    """The first sentence or item of a release's notes that says something, as plain text."""
+# What GitHub's generated notes wrap around a change: the commit type or area before it, the author and pull request after
+# it. "revert: x" keeps its word: without it the sentence says the opposite.
+_TYPE = re.compile(r"^(?!revert)[a-z][a-z-]*(?:\([^)]*\))?!?: +")
+_FEATURE = re.compile(r"^(?:feat|fix|perf)(?:\([^)]*\))?!?:")
+_PULL = re.compile(rf"https://github\.com/{OWNERS}/[\w.-]+/pull/\d+")
+_REFERENCE = re.compile(r"(?:\s+in)?\s*\(?https://github\.com/[\w.-]+/[\w.-]+/(?:pull|issues)/\d+\)?")
+_CREDIT = re.compile(r"\s+by @[\w\[\]-]+(?:(?:,| and|, and) +@[\w\[\]-]+)*(?: +in +#\d+)?")
+_GREETING = re.compile(r"^@|made their first contribution", re.I)
+
+
+def sentence(line: str) -> str:
+    """One change as a reader's sentence: no commit type, author or pull request address."""
+    line = _CREDIT.sub("", _REFERENCE.sub("", _TYPE.sub("", line))).strip()
+    # A plain first word gets its capital; a file name, a flag or an identifier keeps its spelling.
+    return line[0].upper() + line[1:] if re.match(r"[a-z]+(?:-[a-z]+)*(?=[\s,;:]|$)", line) else line
+
+
+def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
+    """One sentence or item of a release's notes as plain text, and its pull request: the first feature or fix, else the
+    first line that says something."""
     body = re.sub(r"<!--.*?-->|^```.*?^```", "", body.replace("\r", ""), flags=re.DOTALL | re.MULTILINE)
     # A paragraph or list item may be wrapped over several lines: join them first.
     items: list[str] = []
@@ -359,14 +385,22 @@ def release_note(body: str, skip: re.Pattern[str]) -> str | None:
         else:
             items.append(line)
             joined = True
+    other = None
     for item in items:
         line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", _BULLET.sub("", item))
         line = re.sub(r"\s*\((?:[RB]-|#|[a-z]+#|[0-9a-f]{7,40}\))[^()]*\)?", "", line.replace("**", "").replace("`", ""))
         line = line.strip()
-        if not line or _NOISE.match(line) or skip.search(line):
+        if not line or _NOISE.match(line) or _GREETING.search(line) or skip.search(line):
             continue
-        return line if len(line) <= 160 else line[:157].rsplit(" ", 1)[0] + "..."
-    return None
+        if not (text := sentence(line)):
+            continue
+        pull = _PULL.search(item)
+        short = text if len(text) <= 160 else text[:157].rsplit(" ", 1)[0] + "..."
+        note = short, pull.group(0) if pull else None
+        if _FEATURE.match(line):
+            return note
+        other = other or note
+    return other
 
 
 DAYS, WEEKS, MONTHS = 30, 12, 12

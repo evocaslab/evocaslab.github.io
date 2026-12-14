@@ -196,8 +196,31 @@ class CollectTest(unittest.TestCase):
 
     def test_release_note_and_weeks(self) -> None:
         body = "## What's changed\n\n- **New:** a [thing](https://x) (#4)\n"
-        self.assertEqual(details.release_note(body, collect._INTERNAL), "New: a thing")
+        self.assertEqual(details.release_note(body, collect._INTERNAL), ("New: a thing", None))
         self.assertIsNone(details.release_note("**Full Changelog**: https://x", collect._INTERNAL))
+        pull = "https://github.com/evocaslab/example/pull/20"
+        generated = f"## What's Changed\n* feat(cli): diff two runs, and judge by part by @someone in {pull}\n"
+        self.assertEqual(details.release_note(generated, collect._INTERNAL), ("Diff two runs, and judge by part", pull))
+        ordered = "* dev-flow: tool 0.2.1 by @a in https://github.com/evocaslab/example/pull/1\n"
+        self.assertEqual(details.release_note(ordered, collect._INTERNAL), ("Tool 0.2.1", pull[:-2] + "1"))
+        self.assertEqual(details.release_note(ordered + generated, collect._INTERNAL)[1], pull)
+        welcome = "* @new made their first contribution in https://github.com/evocaslab/example/pull/1\n"
+        self.assertIsNone(details.release_note(welcome, collect._INTERNAL))
+        credited = "- fix: cargo-deny runs again by @a, @b and @dependabot[bot] in [#3](https://github.com/o/r/pull/3)"
+        self.assertEqual(details.release_note(credited, collect._INTERNAL), ("Cargo-deny runs again", None))
+
+    def test_ci_reads_runs_not_jobs(self) -> None:
+        def api(runs: list[dict[str, object]]) -> collect.Api:
+            return lambda path: {"workflow_runs": runs} if "/actions/runs?head_sha=abc" in path else None
+
+        ok = {"workflow_id": 1, "event": "push", "head_branch": "main", "conclusion": "success"}
+        bad = {**ok, "conclusion": "failure"}
+        self.assertEqual(details.ci_state(api([ok]), "repos/o/r", "abc"), "passing")
+        self.assertEqual(details.ci_state(api([ok, bad]), "repos/o/r", "abc"), "passing")
+        self.assertEqual(details.ci_state(api([bad, ok]), "repos/o/r", "abc"), "failing")
+        self.assertEqual(details.ci_state(api([ok, {**bad, "workflow_id": 2}]), "repos/o/r", "abc"), "failing")
+        self.assertIsNone(details.ci_state(api([{**ok, "conclusion": None}]), "repos/o/r", "abc"))
+        self.assertIsNone(details.ci_state(api([]), "repos/o/r", "abc"))
         week = details.activity(datetime(2026, 3, 1, tzinfo=UTC), ["2026-02-28T00:00:00Z", "2026-01-01T00:00:00Z"], [])
         self.assertEqual((week["commits_30d"], week["weeks"][-1]["commits"], len(week["weeks"])), (1, 1, 12))
         self.assertEqual((len(week["days"]), week["days"][-2]["start"], week["days"][-2]["commits"]), (30, "2026-02-28", 1))
