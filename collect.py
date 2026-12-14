@@ -213,7 +213,9 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
 
         brand = api(f"{base}/contents/docs/brand.md")
         readme = (details.text_of(api, base, "README.md") if "README.md" in paths else None) or ""
-        note = details.release_note(published[0].get("body") or "", _INTERNAL) if published else None
+        noted = details.release_note(published[0].get("body") or "", _INTERNAL) if published else None
+        note, pull = noted or (None, None)
+        head = recent[0]["sha"] if recent else None
         mark, mark_animated = details.mark(api, base, paths)
         licence = (repo.get("license") or {}).get("spdx_id")
         tools.append(
@@ -232,7 +234,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                 ),
                 "kinds": details.kinds(api, base, paths),
                 "release_url": release_url,
-                "ci": details.quiet(lambda: details.ci_state(api, base, branch)),
+                "ci": details.quiet(lambda: details.ci_state(api, base, head)) if head else None,
                 "downloads": details.downloads(api, get, base, paths, name),
                 "description": repo.get("description") or "",
                 "repo": web,
@@ -241,6 +243,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                 "release": release,
                 "released_at": published[0]["published_at"] if published else None,
                 "release_note": note,
+                "release_pr": pull,
                 "active_at": recent[0]["commit"]["committer"]["date"] if recent else None,
                 "install": details.install_command(get, readme, name),
                 "tag": tag,

@@ -464,7 +464,10 @@ def card_details(tool: dict[str, Any]) -> str:
         )
     if note := str(tool.get("release_note") or ""):
         when = str(tool.get("released_at") or "")
-        parts.append(f"<p><b>{free(tool.get('release') or '')}</b> ({day(when)}): {markdown(note)}</p>")
+        pull = https(tool.get("release_pr"))
+        number = pull.rsplit("/", 1)[-1] if pull else ""
+        link = f' (<a href="{esc(pull)}">pull request #{free(number)}</a>)' if pull else ""
+        parts.append(f"<p><b>{free(tool.get('release') or '')}</b> ({day(when)}): {markdown(note)}{link}</p>")
     if not parts:
         return ""
     head = f"{mdi('install')}Install" if command else f"{mdi('release')}What's new"
