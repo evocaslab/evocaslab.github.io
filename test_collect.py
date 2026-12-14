@@ -165,6 +165,51 @@ class CollectTest(unittest.TestCase):
             (out / "index.html").write_text(front.replace(build.NEW_TAB, ""), encoding="utf-8")
             self.assertTrue([p for p in build.check(out) if "new tab" in p])
 
+    def test_release_notes_are_grouped_by_change_type(self) -> None:
+        pull = "https://github.com/evocaslab/example/pull/2"
+        body = (
+            f"## What's Changed\n* feat(cli): diff two runs by @a in {pull}\n* fix: a crash\n* chore: pin\n"
+            "* fix(security): refuse a bad path\n* dev-flow: tool 0.2.1\n* see the hq notes\n"
+            "### Removed\n- docs: the old page\n\n**Full Changelog**: https://x\n"
+        )
+        groups = details.release_groups(body, collect._INTERNAL)
+        self.assertEqual(
+            [(g["type"], [i["text"] for i in g["items"]]) for g in groups],
+            [
+                ("Added", ["Diff two runs"]),
+                ("Changed", ["Tool 0.2.1"]),
+                ("Removed", ["The old page"]),
+                ("Fixed", ["A crash"]),
+                ("Security", ["Refuse a bad path"]),
+            ],
+        )
+        self.assertEqual(groups[0]["items"][0]["pull"], pull)
+
+    def test_the_project_list_dialog_and_feeds(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "site"
+            build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
+            front = (out / "index.html").read_text(encoding="utf-8")
+            for text in (
+                ">Projects</a>",
+                "Search projects",
+                'command="show-modal" commandfor="example-details" hidden',
+                '<dialog class="quick-look" id="example-details"',
+                'command="close"',
+                'data-project="example"',
+                'rel="alternate" type="application/atom+xml" title="EvoCASLab releases" href="/releases.atom"',
+            ):
+                self.assertIn(text, front)
+            page = (out / "tools" / "example" / "index.html").read_text(encoding="utf-8")
+            for text in ('id="v1.0.0"', "<h4>Added</h4>", 'href="/tools/example/releases.atom"', "All projects"):
+                self.assertIn(text, page)
+            for feed in (out / "releases.atom", out / "tools" / "example" / "releases.atom"):
+                text = feed.read_text(encoding="utf-8")
+                self.assertIsNone(build.feed_problem(text))
+                self.assertIn("An example tool v1.0.0", text)
+                self.assertIn("&amp;lt;tags&amp;gt;", text)
+            self.assertIsNotNone(build.feed_problem("<feed/>"))
+
     def test_marks_that_could_run_or_load_are_refused(self) -> None:
         svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
         self.assertIsNone(build.svg_problem(svg.format('<style>a{{fill:url(#g)}}</style><use href="#a"/>')))

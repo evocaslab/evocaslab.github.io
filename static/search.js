@@ -31,6 +31,46 @@
   }
 })();
 
+// Details opens the card's dialog by the button's own command; showModal() covers a browser without invoker commands.
+// Share hands the card's address to the system's share sheet, else copies it.
+(() => {
+  for (const button of document.querySelectorAll("button.quick")) {
+    if (!("commandForElement" in HTMLButtonElement.prototype)) {
+      const dialog = document.getElementById(button.getAttribute("commandfor"));
+      button.addEventListener("click", () => dialog.showModal());
+      dialog.querySelector('[command="close"]').addEventListener("click", () => dialog.close());
+    }
+    button.hidden = false;
+  }
+
+  for (const button of document.querySelectorAll("button.share")) {
+    const status = button.nextElementSibling;
+    const url = `https://docs.evocaslab.com/#${button.dataset.project}`;
+    let timer = 0;
+    button.addEventListener("click", async () => {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: button.dataset.title, url });
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") return; // the reader closed the sheet
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        status.textContent = "Link copied";
+      } catch {
+        status.textContent = url;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (status.textContent !== url) status.textContent = "";
+      }, 4000);
+    });
+    button.hidden = false;
+  }
+})();
+
 // A chart is one Tab stop, on its last bar; arrow keys, Home and End move between its bars. Without this file every bar
 // is a Tab stop. style.css shows the value of the hovered or focused bar.
 (() => {
@@ -114,7 +154,7 @@
       button.setAttribute("aria-pressed", String(chosen[button.dataset.filter] === button.dataset.value));
     }
     const active = Boolean(input.value || Object.values(chosen).some(Boolean));
-    count.textContent = active ? `${shown} of ${cards.length} tools` : `${cards.length} tools`;
+    count.textContent = active ? `${shown} of ${cards.length} projects` : `${cards.length} projects`;
     clear.hidden = !active;
     none.hidden = shown > 0;
   };
@@ -177,6 +217,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (document.querySelector("dialog[open]")) return; // Esc belongs to the dialog
     const typing = event.target instanceof HTMLElement && event.target.matches("input, textarea, select");
     if (event.key === "/" && !typing) {
       event.preventDefault();
