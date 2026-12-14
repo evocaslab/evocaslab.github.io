@@ -246,7 +246,7 @@ def https(url: object) -> str | None:
 
 
 _LINK = re.compile(r'<a (?P<attrs>[^>]*?href="(?P<url>https?://[^"]*)"[^>]*)>(?P<text>.*?)</a>', re.DOTALL)
-NEW_TAB = ' target="_blank" rel="noopener"'
+NEW_TAB = ' target="_blank" rel="noopener noreferrer"'
 NEW_TAB_NOTE = " (opens in a new tab)"
 
 
@@ -255,7 +255,7 @@ def outside(url: str) -> bool:
 
 
 def new_tabs(document: str) -> str:
-    """Every link that leaves this site opens in a new tab and says so to a screen reader."""
+    """Every link that leaves this site opens in a new tab and says so: an arrow (style.css) and a spoken note."""
 
     def one(found: re.Match[str]) -> str:
         if not outside(found["url"]):
@@ -265,6 +265,7 @@ def new_tabs(document: str) -> str:
             attrs = re.sub(r'(aria-label="[^"]*)"', rf'\1{NEW_TAB_NOTE}"', attrs)
         else:
             text += f'<span class="sr-only">{NEW_TAB_NOTE}</span>'
+        attrs = attrs.replace('class="', 'class="ext ', 1) if 'class="' in attrs else f'class="ext" {attrs}'
         return f"<a {attrs}{NEW_TAB}>{text}</a>"
 
     return _LINK.sub(one, document)

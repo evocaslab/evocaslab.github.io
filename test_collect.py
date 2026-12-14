@@ -144,7 +144,9 @@ class CollectTest(unittest.TestCase):
             '<a href="https://github.com/x">out</a><a href="https://docs.evocaslab.com/x/">in</a>'
             '<a class="b" aria-label="3 stars" href="https://github.com/y">3</a>'
         )
-        self.assertEqual(page.count('target="_blank" rel="noopener"'), 2)
+        self.assertEqual(page.count('target="_blank" rel="noopener noreferrer"'), 2)
+        self.assertIn('<a class="ext" href="https://github.com/x"', page)
+        self.assertIn('<a class="ext b" aria-label=', page)
         self.assertIn('<a href="https://docs.evocaslab.com/x/">in</a>', page)
         self.assertIn('aria-label="3 stars (opens in a new tab)"', page)
         self.assertIn('out<span class="sr-only"> (opens in a new tab)</span></a>', page)

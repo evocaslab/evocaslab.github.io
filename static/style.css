@@ -616,6 +616,12 @@ kbd {
   white-space: nowrap;
 }
 
+/* The visible half of "opens in a new tab"; the spoken half is in the link itself (build.py). */
+a.ext::after {
+  content: " \2197";
+  content: " \2197" / "";
+}
+
 .tagline {
   margin: 0 0 0.5rem;
   color: var(--muted);
