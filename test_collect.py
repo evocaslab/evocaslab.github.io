@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import tempfile
 import unittest
 from datetime import UTC, datetime
@@ -236,10 +237,49 @@ class CollectTest(unittest.TestCase):
                 (good.replace(own, own.replace('.com/"', '.com/x"')), "differs from the canonical"),
                 (good.replace('content="630"', 'content="600"'), "not 1200 x 630"),
                 (good.replace("/og-card.png", "/gone.png"), "is not a file of this site"),
+                (re.sub(r'(name="description" content=")[^"]*', r"\1Too short.", good), "has 10 characters"),
             ):
                 front.write_text(broken, encoding="utf-8")
                 self.assertTrue([p for p in build.check(out) if why in p], why)
             self.assertNotIn("og:", (out / "404.html").read_text(encoding="utf-8"))
+
+    def test_every_project_has_a_card_of_its_own(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = json.loads((Path(__file__).parent / "testdata" / "data.json").read_text(encoding="utf-8"))
+            data["tools"].append({**data["tools"][0], "name": "second", "title": "Second tool", "releases": []})
+            source, out = Path(folder) / "data.json", Path(folder) / "site"
+            source.write_text(json.dumps(data), encoding="utf-8")
+            build.build(source, out, datetime(2026, 1, 2, tzinfo=UTC))
+            self.assertEqual(build.check(out), [])
+            first, second = out / "og" / "example.png", out / "og" / "second.png"
+            self.assertEqual(build.png_size(first.read_bytes()), (1200, 630))
+            page = (out / "projects" / "example" / "index.html").read_text(encoding="utf-8")
+            self.assertIn(f'content="{build.card_url("og/example.png", first)}"', page)
+            drawn = first.read_bytes()
+            second.write_bytes(drawn)
+            self.assertIn("projects/second/: the same card as projects/example/", build.check(out))
+            second.unlink()
+            self.assertTrue([p for p in build.check(out) if "not a file of this site" in p])
+            build.build(source, out, datetime(2026, 1, 2, tzinfo=UTC))
+            self.assertEqual(first.read_bytes(), drawn)
+
+    def test_a_description_is_long_enough_and_says_only_what_the_data_does(self) -> None:
+        low, high = build.DESCRIPTION_LENGTH
+        for tool, text in (
+            ({"name": "a"}, ""),
+            ({"name": "a", "tagline": "Short"}, "Short"),
+            ({"name": "a", "tagline": "Every gate tier wired, timed and checked."}, "Checks a flow offline."),
+            ({"name": "a", "tagline": "A tag"}, "word " * 80),
+            ({"name": "a"}, "x" * 90 + " " + "y" * 150),
+        ):
+            self.assertIn(len(build.description(tool, text)), range(low, high + 1), (tool, text))
+        tierline = {"name": "tierline", "tagline": "Every gate tier wired, timed and checked."}
+        self.assertEqual(
+            build.description(tierline, "Checks a repo's development flow **offline**: gate tiers and time budgets."),
+            "Every gate tier wired, timed and checked. Checks a repo's development flow offline: gate tiers and time "
+            "budgets.",
+        )
+        self.assertNotIn("licence", build.description({"name": "a"}, ""))
 
     def test_old_tool_addresses_still_answer(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
