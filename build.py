@@ -9,7 +9,8 @@ Usage:
     python3 build.py --data data.json [--out _site]   build into OUT and run the checks (CI: pages.yml)
     python3 build.py --check-only DIR                 only check an already built DIR
 
-Standard library only, no network.
+Standard library only, no network. The project cards are drawn by og_card.py, run with `uv run --script` (uv fetches its
+one pinned package the first time).
 
 Every project also gets a page under /projects/<name>/ with its release notes grouped by change type, and the releases
 are Atom feeds: /releases.atom (all projects) and /projects/<name>/releases.atom. A link that leaves the site opens in a
@@ -25,9 +26,11 @@ on a <style> element, a style= attribute or an event handler, on a resource (src
 served from this site, on an outside link that stays in the tab, and on a copied mark (logos/*.svg) that could run
 script or load anything.
 
-Every indexable page also gets Open Graph and X card tags with one site card (static/og-card.png, drawn by og_card.py);
-the check fails on a page without them, with an og:url that differs from its canonical, or with a missing or wrong-sized
-card. Share sends a project's own page, and each release has a link of its own.
+Every indexable page also gets a description of 100 to 200 characters and Open Graph and X card tags. A project page has
+its own card (og/<name>.png, with its name and tagline), the other pages the site card (static/og-card.png). The check
+fails on a page without the tags, with a description outside that length, with an og:url that differs from its canonical,
+with a missing or wrong-sized card, or on a project that shares its card. Share sends a project's own page, and each
+release has a link of its own.
 
 Both scripts are progressive enhancement: the page is complete without them, and their controls stay hidden. How the
 cards are grouped, pinned and ordered is in site.toml.
@@ -40,6 +43,7 @@ import html
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
@@ -74,11 +78,14 @@ STATIC = (
     "favicon.ico",
     "og-card.png",
 )
-# The picture a shared link shows, the same for every page (og_card.py draws it).
+# The picture a shared link shows (og_card.py draws it): the site card, and one per project under CARDS.
 CARD = "og-card.png"
+CARDS = "og"
 CARD_SIZE = (1200, 630)
 CARD_LIMIT = 1_000_000  # bytes
-CARD_ALT = f"The {BRAND} mark, three crossed orbits around a sun, beside the words {BRAND} docs"
+CARD_ALT = f"The {BRAND} mark, three crossed orbits around a sun, with the words {BRAND} docs"
+# A preview below the lower bound is refused (LinkedIn Post Inspector asks for it); a longer one is cut off.
+DESCRIPTION_LENGTH = (100, 200)
 SOCIAL_TAGS = (
     "og:title",
     "og:type",
@@ -252,6 +259,8 @@ class Page:
     index: bool = True  # false: noindex, no canonical, not in the sitemap
     script: bool = False  # true: loads the scripts in SCRIPT
     feeds: tuple[tuple[str, str], ...] = ()  # (URL path, title) of the Atom feeds it names
+    image: str = ""  # the card's URL; empty: the site card
+    image_alt: str = CARD_ALT
 
 
 # Characters XML 1.0 does not allow, even escaped.
@@ -328,16 +337,20 @@ def new_tabs(document: str) -> str:
     return _LINK.sub(one, document)
 
 
+def card_url(path: str, file: Path) -> str:
+    """A card's address. It carries a hash of the file: platforms keep a preview by URL, so a new card needs a new one."""
+    return f"{HOST}/{path}?v={sha256(file.read_bytes()).hexdigest()[:8]}"
+
+
 @cache
-def card_url() -> str:
-    """The card's address. It carries a hash of the file: platforms keep a preview by URL, so a new card needs a new one."""
-    return f"{HOST}/{CARD}?v={sha256((HERE / 'static' / CARD).read_bytes()).hexdigest()[:8]}"
+def site_card_url() -> str:
+    return card_url(CARD, HERE / "static" / CARD)
 
 
 def social_meta(page: Page) -> str:
     """Open Graph and X card tags of an indexable page (HQ web-metadata-and-link-previews)."""
     width, height = CARD_SIZE
-    image = esc(card_url())
+    image = esc(page.image or site_card_url())
     tags = (
         ("property", "og:title", free(page.title)),
         ("property", "og:type", "website"),
@@ -349,12 +362,12 @@ def social_meta(page: Page) -> str:
         ("property", "og:image:width", width),
         ("property", "og:image:height", height),
         ("property", "og:image:type", "image/png"),
-        ("property", "og:image:alt", free(CARD_ALT)),
+        ("property", "og:image:alt", free(page.image_alt)),
         ("name", "twitter:card", "summary_large_image"),
         ("name", "twitter:title", free(page.title)),
         ("name", "twitter:description", free(page.description)),
         ("name", "twitter:image", image),
-        ("name", "twitter:image:alt", free(CARD_ALT)),
+        ("name", "twitter:image:alt", free(page.image_alt)),
     )
     return "".join(f'\n<meta {kind}="{key}" content="{value}">' for kind, key, value in tags)
 
@@ -383,7 +396,7 @@ def layout(page: Page) -> str:
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="light dark">
 <title>{esc(page.title)}</title>
-<meta name="description" content="{esc(page.description)}">
+<meta name="description" content="{free(page.description)}">
 {head_meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/vendor/ui.css">
@@ -625,6 +638,78 @@ def summary(tool: dict[str, Any], text: str) -> str:
     return " ".join(line.split()) or f"{title}, a {BRAND} project."
 
 
+def shortened(text: str, limit: int) -> str:
+    """TEXT cut at a word to at most LIMIT characters, with an ellipsis when something was cut."""
+    if len(text) <= limit:
+        return text
+    return f"{text[: limit - 1].rsplit(' ', 1)[0].rstrip(',;:.')}…"
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def description(tool: dict[str, Any], text: str) -> str:
+    """The link preview's text, from facts of the data only: the tagline and the card text, and where these are short,
+    what the project is and what its page has. Within DESCRIPTION_LENGTH."""
+    low, high = DESCRIPTION_LENGTH
+    title = str(tool.get("title") or tool["name"])
+    what = " ".join(filter(None, (str(tool.get("language") or ""), "/".join(str(k) for k in tool.get("kinds") or []))))
+    released = str(tool.get("release") or tool.get("tag") or "")
+    licence = str(tool.get("license") or "")
+    facts = ", ".join(
+        filter(None, (what, f"{licence} licence" if licence else "", f"latest release {released}" if released else ""))
+    )
+    listed = "Release notes, status and source code" if tool.get("releases") else "Status and source code"
+    tagline, body = str(tool.get("tagline") or ""), plain(text)
+    # A card text often opens with the tagline or says it again; a preview says it once.
+    if (opening := words(tagline)) and words(body)[: len(opening)] == opening:
+        tagline = ""
+    elif (said := words(body)) and sum(word in words(tagline) for word in said) >= 0.8 * len(said):
+        body = ""
+    sentences: list[str] = []
+    for part in (
+        tagline,
+        body,
+        f"An {BRAND} project: {facts}." if facts else f"An {BRAND} project.",
+        f"{listed} on {urlsplit(HOST).netloc}.",
+        f"{title} has its own page on {BRAND} docs, the site for the public projects of {BRAND}.",
+    ):
+        line = " ".join(part.split())
+        if line:
+            sentences.append(line if line.endswith((".", "!", "?")) else f"{line}.")
+    found = ""
+    for sentence in sentences:
+        joined = f"{found} {sentence}".strip()
+        if len(joined) <= high:
+            found = joined
+        if len(found) >= low:
+            return found
+    # A long sentence that did not fit whole.
+    return shortened(" ".join(sentences), high)
+
+
+def card_job(tool: dict[str, Any], text: str | None) -> dict[str, str]:
+    """What og_card.py draws on a project's card. A mark that may not be served is not drawn either."""
+    mark = str(tool.get("mark") or "")
+    return {
+        "name": str(tool["name"]),
+        "title": str(tool.get("title") or tool["name"]),
+        "line": summary(tool, str(text or tool.get("description") or "")),
+        "mark": square_mark(mark) if mark and not svg_problem(mark) else "",
+    }
+
+
+def draw_cards(jobs: list[dict[str, str]], folder: Path) -> None:
+    subprocess.run(
+        ["uv", "run", "--quiet", "--script", str(HERE / "og_card.py"), "--out", str(folder)],
+        input=json.dumps(jobs),
+        stdout=subprocess.DEVNULL,
+        text=True,
+        check=True,
+    )
+
+
 def share_button(tool: dict[str, Any], text: str, title: str) -> str:
     """Share sends the project's own page; search.js shows the button and, without a share sheet, a copy menu."""
     url = HOST + tool_path(tool)
@@ -704,7 +789,7 @@ data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 </article>"""
 
 
-def tool_page(tool: dict[str, Any], text: str | None) -> Page:
+def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
     """One tool: what its card shows, plus the brand's mission and vision."""
     name = esc(tool["name"])
     title = str(tool.get("title") or tool["name"])
@@ -735,10 +820,12 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
         tool_path(tool),
         f"{tool_path(tool).lstrip('/')}index.html",
         f"{title} · {BRAND} docs",
-        summary(tool, text),
+        description(tool, text),
         body,
         script=True,
         feeds=(*feeds, ALL_FEED),
+        image=card_url(f"{CARDS}/{tool['name']}.png", card),
+        image_alt=f"{title}: {summary(tool, text)}",
     )
 
 
@@ -1096,8 +1183,11 @@ See <a href="#releases">latest releases</a> and <a href="#changes">recent change
 <div id="tools">
 {tool_sections(tools, layout_)}
 </div>{activity_section(data.get("activity"))}{release_list(data["releases"])}{change_list(data["changes"])}"""
-    description = f"Docs for the {BRAND} public projects."
-    return Page("/", "index.html", f"{BRAND} docs", description, body, nav="tools", script=True, feeds=(ALL_FEED,))
+    about = (
+        f"Docs for the {BRAND} public projects: what each one does, its status and releases, with links to guides, "
+        "source code and file-format schemas."
+    )
+    return Page("/", "index.html", f"{BRAND} docs", about, body, nav="tools", script=True, feeds=(ALL_FEED,))
 
 
 def served_list(served: list[dict[str, str]]) -> str:
@@ -1160,7 +1250,8 @@ meaning is a new major; programs refuse a newer major and read older ones throug
         "/schemas/",
         "schemas/index.html",
         f"Schemas · {BRAND} docs",
-        f"Versioned JSON Schemas of the {BRAND} projects and the rule for their URLs.",
+        f"Versioned JSON Schemas of the {BRAND} projects for editors and validators: the published URLs and the rule "
+        "that keeps each one unchanged.",
         body,
         nav="schemas",
     )
@@ -1278,7 +1369,10 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
     out.mkdir(parents=True)
     hand = load_layout(HERE / "site.toml")
     pages = [index_page(data, hand), schemas_page(tools, schemas, data["served_schemas"]), not_found_page(tools)]
-    pages += [tool_page(t, hand.get("text", {}).get(t["name"])) for t in tools]
+    texts = hand.get("text", {})
+    cards = out / CARDS
+    draw_cards([card_job(t, texts.get(t["name"])) for t in tools], cards)
+    pages += [tool_page(t, texts.get(t["name"]), cards / f"{t['name']}.png") for t in tools]
     for page in pages:
         target = out / page.file
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -1397,6 +1491,10 @@ def social_problems(text: str, out: Path) -> list[str]:
         return []
     meta = head.meta
     problems = [f"no {key}" for key in SOCIAL_TAGS if not meta.get(key)]
+    low, high = DESCRIPTION_LENGTH
+    for key in ("description", "og:description", "twitter:description"):
+        if not low <= (length := len(meta.get(key, ""))) <= high:
+            problems.append(f"{key} has {length} characters, not {low} to {high}")
     if meta.get("og:url") and meta["og:url"] != head.canonical:
         problems.append(f"og:url {meta['og:url']} differs from the canonical {head.canonical or '(none)'}")
     for key in ("og:image", "twitter:image"):
@@ -1415,8 +1513,28 @@ def social_problems(text: str, out: Path) -> list[str]:
     return problems
 
 
-def check(out: Path) -> list[str]:
+def card_problems(out: Path) -> list[str]:
+    """Every project page shows its own card: og/<name>.png, unlike every other project's."""
     problems: list[str] = []
+    seen: dict[bytes, str] = {}
+    for page in sorted(out.glob("projects/*/index.html")):
+        name = page.parent.name
+        head = _Head()
+        head.feed(page.read_text(encoding="utf-8"))
+        if head.redirect:
+            continue
+        path = f"/{CARDS}/{name}.png"
+        if any(urlsplit(head.meta.get(key, "")).path != path for key in ("og:image", "twitter:image")):
+            problems.append(f"projects/{name}/: its card is not {path}")
+            continue
+        card = out / path.lstrip("/")
+        if card.is_file() and (other := seen.setdefault(sha256(card.read_bytes()).digest(), name)) != name:
+            problems.append(f"projects/{name}/: the same card as projects/{other}/")
+    return problems
+
+
+def check(out: Path) -> list[str]:
+    problems = card_problems(out)
     if not (out / "releases.atom").is_file():
         problems.append(f"{out}: releases.atom is missing")
     for feed in sorted(out.rglob("*.atom")):

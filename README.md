@@ -21,8 +21,8 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   `llms.txt`, `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
   `rel=canonical`, no script but `/vendor/ui.js` and `/search.js` on the front and project pages, no inline style, no
   third-party resource, outside links open in a new tab, and no mark that could run script or load anything). A lockup
-  mark is cut to its square tile and an endless animation is served playing once. Standard library only. Locally, from
-  the real data:
+  mark is cut to its square tile and an endless animation is served playing once. Standard library only; the project
+  cards come from `og_card.py`, so the build needs `uv`. Locally, from the real data:
 
   ```bash
   GITHUB_TOKEN=$(gh auth token) just dev-build
@@ -32,8 +32,10 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   python3 -m http.server -d _site 8000
   ```
 
-- `og_card.py`: draws `static/og-card.png`, the one card of every page's link preview, from the favicon
-  (`just dev-og-card`; commit the result). The check asks every indexable page for its Open Graph and X card tags.
+- `og_card.py`: draws the link preview cards (1200x630): one per project at build time (`og/<name>.png`, its mark,
+  name and tagline), and the site card of the other pages, `static/og-card.png` (`just dev-og-card`; commit the
+  result). The check asks every indexable page for its Open Graph and X card tags and a description of 100 to 200
+  characters, and each project for a card of its own.
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
 - `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
 - `static/search.js`: the Details and Share buttons (the system's share sheet, else a menu that copies the link,
