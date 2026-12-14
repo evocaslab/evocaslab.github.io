@@ -1,5 +1,5 @@
 # Builds docs.evocaslab.com from public GitHub data (collect.py, then build.py) and deploys it to GitHub Pages, on every
-# push to main and every six hours. A failed collection fails the build, so the last good site stays up.
+# push to main and every two hours (so a new public repo appears within about two hours). A failed collection fails the build, so the last good site stays up.
 # Copied from the evocaslab/repo-template pages.yml draft. Repo setting, once (the maintainer's step):
 #   gh api -X PUT repos/evocaslab/evocaslab.github.io/pages -f build_type=workflow
 # and the `github-pages` environment limited to the `main` branch. Until then Pages keeps the legacy branch build.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
   # GitHub disables schedules in a public repo after 60 days without a commit; the page shows its own date.
   schedule:
-    - cron: "23 */6 * * *" # UTC
+    - cron: "23 */2 * * *" # UTC
 
 # One deploy at a time; a running deploy is never cancelled half-way.
 concurrency:

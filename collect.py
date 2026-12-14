@@ -17,6 +17,7 @@ than "found" or "not there" stops the run, so a half-collected site is never pub
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -24,7 +25,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -135,7 +136,9 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
     changes: list[dict[str, str]] = []
     committed: list[str] = []
     released: list[str] = []
-    since = (now - timedelta(weeks=details.WEEKS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = details.month_start(now, details.MONTHS - 1).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # A file is often read for two facts: ask once, to stay within the token's hourly limit.
+    api = functools.cache(api)
     for repo in public_repos(api):
         name = repo["name"]
         base = f"repos/{ORG}/{name}"
@@ -154,7 +157,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
         released += [r["published_at"] for r in published]
         committed += [
             c["commit"]["committer"]["date"]
-            for c in paged(api, f"{base}/commits?since={since}")
+            for c in paged(api, f"{base}/commits?since={since}", pages=50)
             if len(c["parents"]) <= 1
         ]
         release = published[0]["tag_name"] if published else None
@@ -217,6 +220,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
             {
                 "name": name,
                 "title": details.title(api, base, paths, name),
+                **details.words(api, base, paths),
                 "mark": mark,
                 "mark_animated": mark_animated,
                 "language": repo.get("language"),

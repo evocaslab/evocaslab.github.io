@@ -9,15 +9,18 @@ site at `https://docs.evocaslab.com/<tool>/`.
 - `collect.py`: writes `data.json` from public GitHub data: every public, not archived repo of the organisation (except
   `.github` and this one) with its description, language, topics, Pages docs, latest release or version tag, schema tags
   and recent `feat`/`fix`/`perf` commits. A new public tool appears by itself; nothing is edited by hand.
-- `details.py`: the rest of a card. The title is the name in `brand/brand.yaml`, else the README's heading; the mark is
-  `brand/logo-mark*.svg`; stars, licence and CI state come from GitHub; downloads from crates.io, PyPI and npm, counted
-  only when the registry entry names this repository, and left out when a registry does not answer. The kind (tool,
-  library, app, action) comes from `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none.
-- `build.py`: builds `_site/` (`index.html`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`,
-  `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
-  `rel=canonical`, no script but the front page's `/vendor/ui.js` and `/search.js`, no inline style, no third-party resource, and no mark
-  that could run script or load anything). Standard library only. Locally, from the real
-  data:
+- `details.py`: the rest of a card. The title is the name in `brand/brand.yaml` (or `branding/brand.yaml`), else the
+  README's heading; the same file gives the tagline, mission and vision. The mark is the first of the known logo paths
+  (`MARKS` and `ANIMATED_MARKS`). Stars, licence and CI state come from GitHub; downloads from crates.io, PyPI and npm,
+  counted only when the registry entry names this repository: a published package is shown with zero downloads too, and
+  without a number when the registry's statistics do not answer. The kind (tool, library, app, action) comes from
+  `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none.
+- `build.py`: builds `_site/` (`index.html`, `tools/<name>/`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`,
+  `llms.txt`, `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
+  `rel=canonical`, no script but `/vendor/ui.js` and `/search.js` on the front and tool pages, no inline style, no
+  third-party resource, outside links open in a new tab, and no mark that could run script or load anything). A lockup
+  mark is cut to its square tile and an endless animation is served playing once. Standard library only. Locally, from
+  the real data:
 
   ```bash
   GITHUB_TOKEN=$(gh auth token) just dev-build
@@ -30,7 +33,10 @@ site at `https://docs.evocaslab.com/<tool>/`.
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
 - `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
 - `static/search.js`: search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
-  state in `?q=&starter=&kind=&lang=&tag=&sort=`).
+  state in `?q=&starter=&kind=&lang=&tag=&sort=`), and arrow keys between the bars of an activity chart. The topic
+  filter and tags come from each repo's GitHub topics.
+- Activity charts (commits and releases) for the last 30 days, 12 weeks or 12 months: the period switch and the value
+  shown on hover, focus or tap are CSS only.
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
   "Other". `[text]` can replace a tool's GitHub description on its card.
 - Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
@@ -41,8 +47,8 @@ site at `https://docs.evocaslab.com/<tool>/`.
   Without it the page is complete and the controls are hidden.
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the
   brand kit of [evocaslab/site](https://evocaslab.com).
-- `.github/workflows/pages.yml`: builds on every push and pull request; on `main` and every six hours collects the data
-  and deploys (Pages source "GitHub Actions").
+- `.github/workflows/pages.yml`: builds on every push and pull request; on `main` and every two hours collects the data
+  and deploys (Pages source "GitHub Actions"), so a new public repository appears within about two hours.
 
 Schema URLs are `https://schemas.evocaslab.com/<tool>/<format>/<major>.<minor>.json`: a Cloudflare redirect to the file
 at the tag `schema/<format>/<major>.<minor>` in the tool's repo. A published URL never changes.
