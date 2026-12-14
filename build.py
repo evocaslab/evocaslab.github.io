@@ -11,8 +11,9 @@ Usage:
 
 Standard library only, no network.
 
-Every tool also gets a page under /tools/<name>/. A link that leaves the site opens in a new tab, and a tool's mark is
-served square and plays once.
+Every tool also gets a page under /tools/<name>/ with its release notes grouped by change type, and the releases are
+Atom feeds: /releases.atom (all projects) and /tools/<name>/releases.atom. A link that leaves the site opens in a new
+tab, and a tool's mark is served square and plays once.
 
 Every page gets the same meta Content-Security-Policy first in <head> (GitHub Pages cannot send headers); every
 indexable page gets a rel=canonical on https://docs.evocaslab.com (the 404 page gets noindex and no canonical). The
@@ -99,6 +100,13 @@ MDI = {
         "M21.41 11.58L12.41 2.58A2 2 0 0 0 11 2H4A2 2 0 0 0 2 4V11A2 2 0 0 0 2.59 12.42L11.59 21.42A2 2 0 0 0"
         " 13 22A2 2 0 0 0 14.41 21.41L21.41 14.41A2 2 0 0 0 22 13A2 2 0 0 0 21.41 11.58M13 20L4 11V4H11L20 13"
         "M6.5 5A1.5 1.5 0 1 1 5 6.5A1.5 1.5 0 0 1 6.5 5Z"
+    ),
+    "share": (
+        "M18,16.08C17.24,16.08 16.56,16.38 16.04,16.85L8.91,12.7C8.96,12.47 9,12.24 9,12C9,11.76 8.96,11.53 8.91,"
+        "11.3L15.96,7.19C16.5,7.69 17.21,8 18,8A3,3 0 0,0 21,5A3,3 0 0,0 18,2A3,3 0 0,0 15,5C15,5.24 15.04,5.47 "
+        "15.09,5.7L8.04,9.81C7.5,9.31 6.79,9 6,9A3,3 0 0,0 3,12A3,3 0 0,0 6,15C6.79,15 7.5,14.69 8.04,14.19L15.1"
+        "6,18.35C15.11,18.56 15.08,18.78 15.08,19C15.08,20.61 16.39,21.92 18,21.92C19.61,21.92 20.92,20.61 20.92,"
+        "19A2.92,2.92 0 0,0 18,16.08Z"
     ),
     "docs": (
         "M19 1L14 6V17L19 12.5V1M21 5V18.5C19.9 18.15 18.7 18 17.5 18C15.8 18 13.35 18.65 12 19.5V6C10.55 4.9"
@@ -201,6 +209,13 @@ class Page:
     nav: str | None = None  # which nav entry is current
     index: bool = True  # false: noindex, no canonical, not in the sitemap
     script: bool = False  # true: loads the scripts in SCRIPT
+    feeds: tuple[tuple[str, str], ...] = ()  # (URL path, title) of the Atom feeds it names
+
+
+# Characters XML 1.0 does not allow, even escaped.
+_NOT_XML = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+FEED_ENTRIES = 50
+ALL_FEED = ("/releases.atom", f"{BRAND} releases")
 
 
 def esc(text: object) -> str:
@@ -282,6 +297,10 @@ def layout(page: Page) -> str:
         else '<meta name="robots" content="noindex">'
     )
     script = f"\n{SCRIPT}" if page.script else ""
+    head_meta += "".join(
+        f'\n<link rel="alternate" type="application/atom+xml" title="{free(title)}" href="{esc(href)}">'
+        for href, title in page.feeds
+    )
     return new_tabs(f"""<!doctype html>
 <html lang="en">
 <head>
@@ -303,7 +322,7 @@ def layout(page: Page) -> str:
 <a class="home" href="/"><img src="/favicon.svg" alt="" width="28" height="28"><span>{BRAND} <b>docs</b></span></a>
 <nav aria-label="Site">
 <ul>
-{nav_link("tools", "/", "Tools")}
+{nav_link("tools", "/", "Projects")}
 {nav_link("schemas", "/schemas/", "Schemas")}
 {nav_link("github", "https://github.com/evocaslab", "GitHub")}
 {nav_link("site", LAB, "evocaslab.com")}
@@ -314,7 +333,7 @@ def layout(page: Page) -> str:
 {page.body}
 </main>
 <footer class="site-footer">
-<p>Docs for the public tools of <a href="{LAB}">{BRAND}</a> ·
+<p>Docs for the public projects of <a href="{LAB}">{BRAND}</a> ·
 <a href="/llms.txt">llms.txt</a> · <a href="/.well-known/security.txt">Security</a> ·
 <a href="https://github.com/evocaslab/evocaslab.github.io">Source</a></p>
 <p>Texts CC BY 4.0; the {BRAND} name and logo are not licensed. No cookies, no trackers.
@@ -452,16 +471,21 @@ def label(kind: str, value: str) -> str:
     return f'<li data-filter="{kind}" data-value="{free(value)}">{icon(value)}{esc(value)}</li>'
 
 
+def install_line(command: str) -> str:
+    """The install command with evocaslab/ui's ui-copy button."""
+    return (
+        f'<p class="install"><code>{free(command)}</code>\n<ui-copy data-text="{free(command)}">'
+        '<button type="button"><span data-when="idle">Copy</span>'
+        '<span data-when="copied" role="status">Copied</span>'
+        '<span data-when="failed" role="status">Copy failed</span></button></ui-copy></p>'
+    )
+
+
 def card_details(tool: dict[str, Any]) -> str:
-    """Install command and the latest release's first line, folded; the copy button is evocaslab/ui's ui-copy."""
+    """Install command and the latest release's first line, folded."""
     parts: list[str] = []
     if command := str(tool.get("install") or ""):
-        parts.append(
-            f'<p class="install"><code>{free(command)}</code>\n<ui-copy data-text="{free(command)}">'
-            '<button type="button"><span data-when="idle">Copy</span>'
-            '<span data-when="copied" role="status">Copied</span>'
-            '<span data-when="failed" role="status">Copy failed</span></button></ui-copy></p>'
-        )
+        parts.append(install_line(command))
     if note := str(tool.get("release_note") or ""):
         when = str(tool.get("released_at") or "")
         pull = https(tool.get("release_pr"))
@@ -516,6 +540,41 @@ def tool_path(tool: dict[str, Any]) -> str:
     return f"/tools/{tool['name']}/"
 
 
+def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
+    """The card's Details and Share buttons and the dialog Details opens; search.js shows the buttons."""
+    name = esc(tool["name"])
+    release = str(tool.get("release") or tool.get("tag") or "")
+    latest = "<p>No release yet.</p>"
+    if release:
+        when = str(tool.get("released_at") or "")
+        dated = f" ({day(when)})" if when else ""
+        note = f": {markdown(tool.get('release_note'))}" if tool.get("release_note") else ""
+        notes = f' <a href="{esc(tool_path(tool))}#{free(release)}">All notes</a>' if tool.get("releases") else ""
+        latest = f"<p><b>{free(release)}</b>{dated}{note}{notes}</p>"
+    install = ""
+    if command := str(tool.get("install") or ""):
+        install = f"\n<h4>Install</h4>\n{install_line(command)}"
+    page = f'<a class="button" href="{esc(tool_path(tool))}">{mdi("docs")}Project page</a>'
+    return (
+        f'<button type="button" class="button quick" command="show-modal" commandfor="{name}-details" hidden>'
+        f"{mdi('readme')}Details</button>"
+        f'<button type="button" class="button share" data-project="{name}" data-title="{free(title)}"'
+        f' aria-label="Share {free(title)}" hidden>{mdi("share")}Share</button>'
+        '<span class="share-status" role="status"></span>'
+        f"""
+<dialog class="quick-look" id="{name}-details" aria-labelledby="{name}-details-title">
+<div class="dialog-head">
+<h4 id="{name}-details-title">{free(title)}</h4>
+<button type="button" class="button" command="close" commandfor="{name}-details">Close</button>
+</div>
+<p>{markdown(text)}</p>{install}
+<h4>Latest release</h4>
+{latest}
+<div class="actions">{page}{action_links(tool)}</div>{extra_links(tool)}
+</dialog>"""
+    )
+
+
 def tool_card(tool: dict[str, Any], order: int = 0, starters: tuple[tuple[str, str], ...] = ()) -> str:
     name = esc(tool["name"])
     title = str(tool.get("title") or tool["name"])
@@ -543,7 +602,7 @@ data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 </div>{tagline_line}
 {badges(tool)}
 <p>{markdown(text)}</p>
-<div class="actions">{action_links(tool)}{card_details(tool)}</div>{extra_links(tool)}{starter_list}{tag_list(tool)}
+<div class="actions">{action_links(tool)}{quick_look(tool, text, title)}{card_details(tool)}</div>{extra_links(tool)}{starter_list}{tag_list(tool)}
 </article>"""
 
 
@@ -560,7 +619,7 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
         for key, heading in (("mission", "Mission"), ("vision", "Vision"))
         if (value := str(tool.get(key) or ""))
     )
-    body = f"""<p><a href="/#{name}">All tools</a></p>
+    body = f"""<p><a href="/#{name}">All projects</a></p>
 <article class="tool-card tool-page" id="{name}" aria-labelledby="{name}-title">
 <div class="card-head">
 {mark_image(tool)}
@@ -571,7 +630,8 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
 {badges(tool)}
 <p>{markdown(text)}</p>
 <div class="actions">{action_links(tool)}{card_details(tool)}</div>{extra_links(tool)}{stated}{tag_list(tool)}
-</article>"""
+</article>{release_section(tool)}"""
+    feeds = ((feed_path(tool), f"{title} releases"),) if tool.get("releases") else ()
     return Page(
         tool_path(tool),
         f"tools/{tool['name']}/index.html",
@@ -579,7 +639,92 @@ def tool_page(tool: dict[str, Any], text: str | None) -> Page:
         tagline or plain(text),
         body,
         script=True,
+        feeds=(*feeds, ALL_FEED),
     )
+
+
+def feed_path(tool: dict[str, Any]) -> str:
+    return f"{tool_path(tool)}releases.atom"
+
+
+def release_notes(release: dict[str, Any], heading: str) -> str:
+    """The grouped changes of one release, each group under a HEADING element."""
+    out: list[str] = []
+    for group in release.get("groups") or []:
+        items: list[str] = []
+        for entry in group["items"]:
+            pull = https(entry.get("pull"))
+            link = f' (<a href="{esc(pull)}">pull request #{free(pull.rsplit("/", 1)[-1])}</a>)' if pull else ""
+            items.append(f"<li>{free(entry['text'])}{link}</li>")
+        out.append(f"<{heading}>{esc(group['type'])}</{heading}>\n<ul>\n{chr(10).join(items)}\n</ul>")
+    return "\n".join(out)
+
+
+def release_section(tool: dict[str, Any]) -> str:
+    """Every release of a tool, newest first; a version's id is its tag, so #v0.3.1 links to it."""
+    releases = tool.get("releases") or []
+    if not releases:
+        return ""
+    versions: list[str] = []
+    for release in releases:
+        tag = free(release["tag"])
+        url = https(release.get("url"))
+        link = f' · <a href="{esc(url)}">{tag} on GitHub</a>' if url else ""
+        notes = release_notes(release, "h4") or '<p class="empty">No notes for this version.</p>'
+        versions.append(
+            f'<section class="version" id="{tag}" aria-labelledby="{tag}-title">\n'
+            f'<h3 id="{tag}-title"><a href="#{tag}">{tag}</a></h3>\n'
+            f"<p>{day(release['date'])}{link}</p>\n{notes}\n</section>"
+        )
+    return (
+        '\n<section class="releases" aria-labelledby="releases">\n<h2 id="releases">Releases</h2>\n'
+        f'<p><a href="{esc(feed_path(tool))}">Atom feed of these releases</a></p>\n'
+        f"{chr(10).join(versions)}\n</section>"
+    )
+
+
+def atom(path: str, title: str, page: str, entries: list[tuple[dict[str, Any], dict[str, Any]]], now: str) -> str:
+    """An Atom 1.0 feed of (tool, release) entries, newest first; PAGE is the HTML page it mirrors."""
+
+    def text(value: object) -> str:
+        return esc(_NOT_XML.sub("", str(value)))
+
+    out: list[str] = []
+    for tool, release in entries:
+        name = str(tool.get("title") or tool["name"])
+        url = https(release.get("url")) or HOST + tool_path(tool)
+        notes = release_notes(release, "h3") or "<p>No notes for this version.</p>"
+        out.append(
+            f"<entry>\n<id>{text(url)}</id>\n<title>{text(name)} {text(release['tag'])}</title>\n"
+            f"<updated>{text(release['date'])}</updated>\n"
+            f'<link rel="alternate" type="text/html" href="{text(HOST + tool_path(tool))}#{text(release["tag"])}"/>\n'
+            f'<content type="html">{text(notes)}</content>\n</entry>'
+        )
+    updated = entries[0][1]["date"] if entries else now
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+        f"<id>{HOST}{text(path)}</id>\n<title>{text(title)}</title>\n<updated>{text(updated)}</updated>\n"
+        f"<author><name>{BRAND}</name><uri>{LAB}</uri></author>\n"
+        f'<link rel="self" type="application/atom+xml" href="{HOST}{text(path)}"/>\n'
+        f'<link rel="alternate" type="text/html" href="{HOST}{text(page)}"/>\n'
+        f"{''.join(e + chr(10) for e in out)}</feed>\n"
+    )
+
+
+def feeds(tools: list[dict[str, Any]], now: str) -> dict[str, str]:
+    """File under OUT -> feed: one for all projects and one for each project that has a release."""
+
+    def newest(entries: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        return sorted(entries, key=lambda e: e[1]["date"], reverse=True)[:FEED_ENTRIES]
+
+    every = [(tool, release) for tool in tools for release in tool.get("releases") or []]
+    found = {ALL_FEED[0].lstrip("/"): atom(ALL_FEED[0], ALL_FEED[1], "/", newest(every), now)}
+    for tool in tools:
+        if releases := tool.get("releases"):
+            path = feed_path(tool)
+            title = f"{tool.get('title') or tool['name']} releases"
+            found[path.lstrip("/")] = atom(path, title, tool_path(tool), newest([(tool, r) for r in releases]), now)
+    return found
 
 
 def filter_group(kind: str, legend: str, values: list[str]) -> str:
@@ -626,7 +771,7 @@ def tool_sections(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
             f'<section class="group" aria-labelledby="group-{key}">\n<h2 id="group-{key}">{esc(title)}</h2>\n'
             f'<div class="tools">\n{chr(10).join(cards)}\n</div>\n</section>'
         )
-    return "\n".join(out) or "<p>No public tool yet.</p>"
+    return "\n".join(out) or "<p>No public project yet.</p>"
 
 
 def starter_packs(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
@@ -771,8 +916,8 @@ def finder(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
     names = {t["name"] for t in tools}
     packs = [p["title"] for p in layout_.get("starter", []) if names & set(p["tools"])]
     options = "".join(f'<option value="{key}">{text}</option>' for key, text in SORTS)
-    return f"""<div class="finder" id="finder" role="search" aria-label="Find a tool" hidden>
-<p><label for="q">Search tools</label>
+    return f"""<div class="finder" id="finder" role="search" aria-label="Find a project" hidden>
+<p><label for="q">Search projects</label>
 <input id="q" type="search" autocomplete="off" spellcheck="false" aria-describedby="keys" aria-keyshortcuts="/">
 <span class="hint" id="keys">Press <kbd>/</kbd> to search, <kbd>Esc</kbd> to clear.</span></p>
 <p class="sort"><label for="sort">Sort</label> <select id="sort">{options}</select></p>
@@ -783,7 +928,7 @@ def finder(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
 <p class="result"><span id="count" role="status"></span>
 <button type="button" id="clear" hidden>Clear</button></p>
 </div>
-<p class="empty" id="none" hidden>No tool matches. Press <kbd>Esc</kbd> to see them all.</p>"""
+<p class="empty" id="none" hidden>No project matches. Press <kbd>Esc</kbd> to see them all.</p>"""
 
 
 def release_list(releases: list[dict[str, str]]) -> str:
@@ -796,6 +941,7 @@ def release_list(releases: list[dict[str, str]]) -> str:
     return f"""
 <section aria-labelledby="releases">
 <h2 id="releases">Latest releases</h2>
+<p><a href="/releases.atom">Atom feed of all releases</a></p>
 <ul>
 {items}
 </ul>
@@ -824,8 +970,8 @@ def index_page(data: dict[str, Any], layout_: dict[str, Any]) -> Page:
     generated = data["generated"]
     updated = f'<time datetime="{esc(generated)}">{esc(generated[:10])} {esc(generated[11:16])} UTC</time>'
     body = f"""<h1>{BRAND} docs</h1>
-<p class="lead">Guides, brand books and file-format schemas for the open-source tools of
-<a href="{LAB}">{BRAND}</a>. Each tool's own docs live at <code>docs.evocaslab.com/&lt;tool&gt;/</code>.</p>
+<p class="lead">Guides, brand books and file-format schemas for the open-source projects of
+<a href="{LAB}">{BRAND}</a>. Each project's own docs live at <code>docs.evocaslab.com/&lt;project&gt;/</code>.</p>
 <p class="empty">Updated {updated} from public GitHub data and rebuilt every two hours, so a new public repository
 appears here within about two hours.
 See <a href="#releases">latest releases</a> and <a href="#changes">recent changes</a>.</p>
@@ -834,7 +980,8 @@ See <a href="#releases">latest releases</a> and <a href="#changes">recent change
 <div id="tools">
 {tool_sections(tools, layout_)}
 </div>{activity_section(data.get("activity"))}{release_list(data["releases"])}{change_list(data["changes"])}"""
-    return Page("/", "index.html", f"{BRAND} docs", f"Docs for the {BRAND} public tools.", body, nav="tools", script=True)
+    description = f"Docs for the {BRAND} public projects."
+    return Page("/", "index.html", f"{BRAND} docs", description, body, nav="tools", script=True, feeds=(ALL_FEED,))
 
 
 def served_list(served: list[dict[str, str]]) -> str:
@@ -879,7 +1026,7 @@ def schemas_page(tools: list[dict[str, Any]], schemas: list[dict[str, Any]], ser
         '<p class="empty">No schema has a versioned URL yet. The first one appears here when a tool tags it.</p>'
     )
     body = f"""<h1>Schemas</h1>
-<p class="lead">JSON Schemas (dialect 2020-12) for the file formats of the {BRAND} tools, for editors and validators.</p>
+<p class="lead">JSON Schemas (dialect 2020-12) for the file formats of the {BRAND} projects, for editors and validators.</p>
 <h2>How the versions work</h2>
 <ul class="rules">
 <li>Every schema has one URL per version, which is also its <code>$id</code>:
@@ -907,9 +1054,9 @@ def not_found_page(tools: list[dict[str, Any]]) -> Page:
     links = "".join(
         f'<li><a href="{esc(g)}">{esc(t["name"])}</a></li>' for t in tools if (g := https(t.get("guide")))
     )
-    docs = f'\n<p>Tool docs:</p>\n<ul>{links}</ul>' if links else ""
+    docs = f'\n<p>Project docs:</p>\n<ul>{links}</ul>' if links else ""
     body = f"""<h1>Page not found</h1>
-<p>This address has no page. The <a href="/">list of tools</a> links to every tool's docs, and
+<p>This address has no page. The <a href="/">list of projects</a> links to every project's docs, and
 <a href="/schemas/">Schemas</a> lists the published file formats.</p>{docs}"""
     return Page("/404.html", "404.html", f"Not found · {BRAND} docs", "Page not found.", body, index=False)
 
@@ -933,7 +1080,7 @@ def llms_txt(tools: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> str:
         "https://docs.evocaslab.com/<tool>/, brand books, and versioned JSON Schemas at "
         "https://schemas.evocaslab.com/<tool>/<format>/<major>.<minor>.json (immutable, one git tag each).",
         "",
-        "## Tools",
+        "## Projects",
         "",
     ]
     for tool in tools:
@@ -1002,6 +1149,9 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
             if svg := tool.get(key):
                 served = served_mark(svg, animated=key == "mark_animated")
                 (out / "logos" / f"{tool['name']}{suffix}.svg").write_text(served, encoding="utf-8")
+    for name, feed in feeds(tools, data["generated"]).items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        (out / name).write_text(feed, encoding="utf-8")
     (out / "tools.json").write_text(tools_json(data, hand), encoding="utf-8")
     (out / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(pages, tools), encoding="utf-8")
@@ -1047,8 +1197,33 @@ def svg_problem(text: str) -> str | None:
     return None
 
 
+ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+def feed_problem(text: str) -> str | None:
+    """Why a feed is not valid Atom (the parts RFC 4287 requires), else None."""
+    try:
+        root = ET.fromstring(text.encode("utf-8"))
+    except ET.ParseError:
+        return "not well-formed XML"
+    if root.tag != f"{ATOM}feed" or root.find(f"{ATOM}author") is None:
+        return "not an Atom feed with an author"
+    entries = root.findall(f"{ATOM}entry")
+    for element in (root, *entries):
+        for required in ("id", "title", "updated"):
+            if not element.findtext(f"{ATOM}{required}"):
+                return f"an element without {required}"
+    ids = [e.findtext(f"{ATOM}id") for e in entries]
+    return "two entries with one id" if len(ids) != len(set(ids)) else None
+
+
 def check(out: Path) -> list[str]:
     problems: list[str] = []
+    if not (out / "releases.atom").is_file():
+        problems.append(f"{out}: releases.atom is missing")
+    for feed in sorted(out.rglob("*.atom")):
+        if why := feed_problem(feed.read_text(encoding="utf-8")):
+            problems.append(f"{feed.relative_to(out)}: {why}")
     pages = sorted(out.rglob("*.html"))
     if not pages:
         problems.append(f"{out}: no HTML page")

@@ -369,27 +369,81 @@ def sentence(line: str) -> str:
     return line[0].upper() + line[1:] if re.match(r"[a-z]+(?:-[a-z]+)*(?=[\s,;:]|$)", line) else line
 
 
-def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
-    """One sentence or item of a release's notes as plain text, and its pull request: the first feature or fix, else the
-    first line that says something."""
+def note_items(body: str) -> list[tuple[str, str]]:
+    """The paragraphs and list items of a release's notes, each with the heading it stands under ("" for none)."""
     body = re.sub(r"<!--.*?-->|^```.*?^```", "", body.replace("\r", ""), flags=re.DOTALL | re.MULTILINE)
     # A paragraph or list item may be wrapped over several lines: join them first.
-    items: list[str] = []
+    items: list[tuple[str, str]] = []
+    heading_ = ""
     joined = False
     for raw in body.split("\n"):
         line = raw.strip()
         if not line or line.startswith(("#", "|", "<", "---")):
             joined = False
+            if line.startswith("#"):
+                heading_ = line.strip("# *:")
         elif joined and not _BULLET.match(line):
-            items[-1] += f" {line}"
+            items[-1] = (items[-1][0], f"{items[-1][1]} {line}")
         else:
-            items.append(line)
+            items.append((heading_, line))
             joined = True
+    return items
+
+
+def plain_item(item: str) -> str:
+    """An item without its bullet, Markdown marks and work-item references."""
+    line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", _BULLET.sub("", item))
+    line = re.sub(r"\s*\((?:[RB]-|#|[a-z]+#|[0-9a-f]{7,40}\))[^()]*\)?", "", line.replace("**", "").replace("`", ""))
+    return line.strip()
+
+
+# Keep a Changelog 1.1.0's change types, in its order.
+GROUPS = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+_HEADINGS = {g.lower(): g for g in GROUPS} | {"features": "Added", "new features": "Added", "bug fixes": "Fixed"}
+_TYPED = re.compile(r"^([a-z][a-z-]*)(?:\(([^)]*)\))?!?: ")
+_TYPES = {"feat": "Added", "fix": "Fixed", "security": "Security", "deprecate": "Deprecated", "remove": "Removed"}
+_VERBS = {"add": "Added", "fix": "Fixed", "remove": "Removed", "drop": "Removed", "deprecate": "Deprecated"}
+# Not a change even under a change heading: pointers elsewhere.
+_POINTER = re.compile(r"^(see\b|\**full changelog)", re.I)
+
+
+def change_group(heading_: str, line: str) -> str:
+    """The Keep a Changelog type of one change: its heading, else its commit type, else its first word."""
+    if group := _HEADINGS.get(heading_.lower()):
+        return group
+    if typed := _TYPED.match(line):
+        if "security" in (typed[1], typed[2]):
+            return "Security"
+        if typed[1] in _TYPES:
+            return _TYPES[typed[1]]
+        if typed[1] in ("perf", "refactor", "revert"):
+            return "Changed"
+    words_ = _TYPE.sub("", line).split()
+    return _VERBS.get(words_[0].lower() if words_ else "", "Changed")
+
+
+def release_groups(body: str, skip: re.Pattern[str]) -> list[dict[str, Any]]:
+    """A release's notes grouped by change type: [{"type": "Added", "items": [{"text", "pull"}]}], empty groups left out."""
+    found: dict[str, list[dict[str, str | None]]] = {}
+    for heading_, item in note_items(body):
+        line = plain_item(item)
+        noise = _POINTER if heading_.lower() in _HEADINGS else _NOISE
+        if not line or noise.match(line) or _GREETING.search(line) or skip.search(line):
+            continue
+        if not (text := sentence(line)):
+            continue
+        pull = _PULL.search(item)
+        entry = {"text": text, "pull": pull.group(0) if pull else None}
+        found.setdefault(change_group(heading_, line), []).append(entry)
+    return [{"type": g, "items": found[g]} for g in GROUPS if g in found]
+
+
+def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
+    """One sentence or item of a release's notes as plain text, and its pull request: the first feature or fix, else the
+    first line that says something."""
     other = None
-    for item in items:
-        line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", _BULLET.sub("", item))
-        line = re.sub(r"\s*\((?:[RB]-|#|[a-z]+#|[0-9a-f]{7,40}\))[^()]*\)?", "", line.replace("**", "").replace("`", ""))
-        line = line.strip()
+    for _, item in note_items(body):
+        line = plain_item(item)
         if not line or _NOISE.match(line) or _GREETING.search(line) or skip.search(line):
             continue
         if not (text := sentence(line)):

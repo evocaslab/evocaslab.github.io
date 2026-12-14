@@ -28,6 +28,17 @@
       "release": "v1.0.0",
       "released_at": "2026-01-01T00:00:00Z",
       "release_note": "First release.",
+      "releases": [
+        {
+          "tag": "v1.0.0",
+          "date": "2026-01-01T00:00:00Z",
+          "url": "https://github.com/evocaslab/example/releases/tag/v1.0.0",
+          "groups": [
+            {"type": "Added", "items": [{"text": "First release & <tags> online=true", "pull": "https://github.com/evocaslab/example/pull/1"}]},
+            {"type": "Fixed", "items": [{"text": "A fix", "pull": null}]}
+          ]
+        }
+      ],
       "active_at": "2026-01-02T00:00:00Z",
       "install": "cargo install --locked example",
       "tag": null,

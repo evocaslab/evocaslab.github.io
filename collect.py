@@ -244,6 +244,15 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                 "released_at": published[0]["published_at"] if published else None,
                 "release_note": note,
                 "release_pr": pull,
+                "releases": [
+                    {
+                        "tag": r["tag_name"],
+                        "date": r["published_at"],
+                        "url": r["html_url"],
+                        "groups": details.release_groups(r.get("body") or "", _INTERNAL),
+                    }
+                    for r in published
+                ],
                 "active_at": recent[0]["commit"]["committer"]["date"] if recent else None,
                 "install": details.install_command(get, readme, name),
                 "tag": tag,
