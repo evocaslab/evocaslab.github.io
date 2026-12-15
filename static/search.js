@@ -118,8 +118,33 @@
     button.hidden = false;
   }
 
+  // The release button copies its link, says "Copied" for 2 seconds and announces it; where the clipboard is blocked it
+  // shows the link in a read-only, selected field to copy by hand.
   for (const button of document.querySelectorAll("button.copy-link")) {
-    button.addEventListener("click", () => copy(button.nextElementSibling, button.dataset.url, "Release link copied"));
+    const label = button.querySelector("span");
+    const status = button.nextElementSibling;
+    let timer;
+    button.addEventListener("click", async () => {
+      clearTimeout(timer);
+      status.replaceChildren();
+      try {
+        await navigator.clipboard.writeText(button.dataset.url);
+      } catch {
+        const field = document.createElement("input");
+        field.readOnly = true;
+        field.value = button.dataset.url;
+        field.setAttribute("aria-label", "Release link");
+        status.append(field);
+        field.select();
+        return;
+      }
+      label.textContent = "Copied";
+      status.textContent = "Release link copied";
+      timer = setTimeout(() => {
+        label.textContent = "Copy link";
+        status.textContent = "";
+      }, 2000);
+    });
     button.hidden = false;
   }
 })();

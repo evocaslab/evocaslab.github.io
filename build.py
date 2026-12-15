@@ -161,6 +161,19 @@ MDI = {
         " 13 22A2 2 0 0 0 14.41 21.41L21.41 14.41A2 2 0 0 0 22 13A2 2 0 0 0 21.41 11.58M13 20L4 11V4H11L20 13"
         "M6.5 5A1.5 1.5 0 1 1 5 6.5A1.5 1.5 0 0 1 6.5 5Z"
     ),
+    "copy": (
+        "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,"
+        "0 2,3V17H4V3H16V1Z"
+    ),
+    "link": (
+        "M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76"
+        "V7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 "
+        "18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59"
+        ",9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 "
+        "14.83,16.24V16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22"
+        "C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18"
+        ".36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z"
+    ),
     "share": (
         "M18,16.08C17.24,16.08 16.56,16.38 16.04,16.85L8.91,12.7C8.96,12.47 9,12.24 9,12C9,11.76 8.96,11.53 8.91,"
         "11.3L15.96,7.19C16.5,7.69 17.21,8 18,8A3,3 0 0,0 21,5A3,3 0 0,0 18,2A3,3 0 0,0 15,5C15,5.24 15.04,5.47 "
@@ -866,20 +879,29 @@ def release_section(tool: dict[str, Any]) -> str:
     if not releases:
         return ""
     versions: list[str] = []
-    for release in releases:
+    for number, release in enumerate(releases):
         tag = free(release["tag"])
         url = https(release.get("url"))
-        link = f' · <a href="{esc(url)}">{tag} on GitHub</a>' if url else ""
-        notes = release_notes(release, "h4") or '<p class="empty">No notes for this version.</p>'
+        notes = release_notes(release, "h4")
+        link = f' · <a href="{esc(url)}">{tag} on GitHub</a>' if url and notes else ""
+        if not notes:
+            more = f' Release notes come from <a href="{esc(url)}">the GitHub release</a>.' if url else ""
+            notes = f'<p class="empty">No notes for this version.{more}</p>'
         address = free(f"{HOST}{tool_path(tool)}#{release['tag']}")
+        anchor = f'<a class="anchor" href="#{tag}" aria-label="Link to {tag}">{mdi("link")}</a>'
+        # The button is only on the newest release; every heading has the small anchor.
+        button = (
+            f'<p class="release-link"><button type="button" class="button copy-link" data-url="{address}"'
+            f' aria-label="Copy link to this release: {tag}" hidden>{mdi("copy")}<span>Copy link</span></button>'
+            '<span class="share-status" role="status"></span></p>\n'
+            if number == 0
+            else ""
+        )
         versions.append(
             f'<section class="version" id="{tag}" aria-labelledby="{tag}-title">\n'
-            f'<h3 id="{tag}-title"><a href="#{tag}">{tag}</a></h3>\n'
+            f'<h3 id="{tag}-title"><a href="#{tag}">{tag}</a>{anchor}</h3>\n'
             f"<p>{day(release['date'])}{link}</p>\n"
-            f'<p class="release-link"><button type="button" class="button copy-link" data-url="{address}"'
-            f' aria-label="Link to this release: {tag}" hidden>Link to this release</button>'
-            '<span class="share-status" role="status"></span></p>\n'
-            f"{notes}\n</section>"
+            f"{button}{notes}\n</section>"
         )
     return (
         '\n<section class="releases" aria-labelledby="releases">\n<h2 id="releases">Releases</h2>\n'
