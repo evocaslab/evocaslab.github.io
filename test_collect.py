@@ -223,6 +223,21 @@ class CollectTest(unittest.TestCase):
         self.assertNotIn("data-install", build.share_button({"name": "a"}, "text", "a"))
         section = build.release_section({"name": "a", "releases": [{"tag": "v1.0.0", "date": "2026-01-01"}]})
         self.assertIn('data-url="https://docs.evocaslab.com/projects/a/#v1.0.0"', section)
+        self.assertIn("<span>Copy link</span>", section)
+        self.assertNotIn("Link to this release", section)
+        self.assertIn('class="anchor" href="#v1.0.0"', section)
+
+    def test_empty_release_points_to_github_and_lists_the_version_once(self) -> None:
+        releases = [
+            {"tag": "v2.0.0", "date": "2026-02-01", "url": "https://github.com/o/a/releases/tag/v2.0.0"},
+            {"tag": "v1.0.0", "date": "2026-01-01"},
+        ]
+        section = build.release_section({"name": "a", "releases": releases})
+        self.assertIn("No notes for this version. Release notes come from", section)
+        self.assertIn('<a href="https://github.com/o/a/releases/tag/v2.0.0">the GitHub release</a>', section)
+        self.assertNotIn("v2.0.0 on GitHub", section)
+        self.assertIn("No notes for this version.</p>", section)
+        self.assertEqual(section.count('class="button copy-link"'), 1)  # the newest release only
 
     def test_every_indexable_page_has_a_link_preview(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

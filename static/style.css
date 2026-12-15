@@ -727,6 +727,34 @@ button.button {
   color: inherit;
 }
 
+.version h3 a.anchor {
+  margin-left: 0.4rem;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.version h3:hover a.anchor,
+.version h3 a.anchor:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .version h3 a.anchor {
+    opacity: 1;
+  }
+}
+
+.release-link .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.share-status input {
+  max-width: 100%;
+  font: inherit;
+}
+
 .version h3 + p {
   margin-top: 0;
   color: var(--muted);
