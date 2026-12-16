@@ -1,0 +1,299 @@
+[
+  {
+    "name": "anchor",
+    "description": "Rust Postgres and sqlx basics - pool, URL handling, migrations, schema check, throwaway test databases.",
+    "repo": "https://github.com/evocaslab/anchor",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/anchor/blob/main/docs/brand.md",
+    "release": "v0.3.0",
+    "schemas": 0,
+    "tags": [
+      "rust"
+    ]
+  },
+  {
+    "name": "atlas",
+    "description": "Architecture, checked against the code. A YAML model of elements and relations, validated against the code and exported to diagrams, for AI-assisted development.",
+    "repo": "https://github.com/evocaslab/atlas",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/atlas/blob/main/docs/brand.md",
+    "release": "v0.1.0",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "cli",
+      "wasm",
+      "architecture",
+      "diagrams",
+      "ai-dev"
+    ]
+  },
+  {
+    "name": "auth",
+    "description": "Rust auth building blocks - Argon2id hashing, TOTP, WebAuthn, second-factor policy and rate throttles.",
+    "repo": "https://github.com/evocaslab/auth",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/auth/blob/main/docs/brand.md",
+    "release": "v0.12.0",
+    "schemas": 0,
+    "tags": [
+      "rust"
+    ]
+  },
+  {
+    "name": "brandforge",
+    "description": "Brand assets as code. Builds logos, favicons and lockups from a brand file and checks them for leaks.",
+    "repo": "https://github.com/evocaslab/brandforge",
+    "guide": "https://docs.evocaslab.com/brandforge/",
+    "brand_book": null,
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "cli",
+      "branding",
+      "logo",
+      "assets"
+    ]
+  },
+  {
+    "name": "dossier",
+    "description": "Check a repo's dossier: purpose, reasoning, design, contract, trust, help and agent files, by kind. No LLM.",
+    "repo": "https://github.com/evocaslab/dossier",
+    "guide": null,
+    "brand_book": null,
+    "release": "v0.3.0",
+    "schemas": 0,
+    "tags": [
+      "python",
+      "cli",
+      "docs",
+      "architecture",
+      "ai-dev"
+    ]
+  },
+  {
+    "name": "extension-publisher",
+    "description": "Planned browser extension that publishes signed releases of self-hosted tools into Nextcloud folders.",
+    "repo": "https://github.com/evocaslab/extension-publisher",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/extension-publisher/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "typescript",
+      "extensions",
+      "nextcloud"
+    ]
+  },
+  {
+    "name": "folio",
+    "description": "Document engine: compose one self-contained HTML page from specs and fragments (overview, brand book, handbook)",
+    "repo": "https://github.com/evocaslab/folio",
+    "guide": "https://docs.evocaslab.com/folio/",
+    "brand_book": "https://github.com/evocaslab/folio/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "cli",
+      "docs",
+      "html",
+      "brand"
+    ]
+  },
+  {
+    "name": "keel",
+    "description": "Rust service basics - clock, graceful shutdown, tracing setup, error body and health routes.",
+    "repo": "https://github.com/evocaslab/keel",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/keel/blob/main/docs/brand.md",
+    "release": "v0.6.1",
+    "schemas": 0,
+    "tags": [
+      "rust"
+    ]
+  },
+  {
+    "name": "needs",
+    "description": "Checks a machine against a repo's needs.yaml, lints it, renders its README table and compares CI.",
+    "repo": "https://github.com/evocaslab/needs",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/needs/blob/main/docs/brand.md",
+    "release": "v0.2.0",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "needs",
+      "setup"
+    ]
+  },
+  {
+    "name": "ommascore",
+    "description": "OmmaScore is a checking score: an open standard for quality assurance.",
+    "repo": "https://github.com/evocaslab/ommascore",
+    "guide": "https://docs.evocaslab.com/ommascore/",
+    "brand_book": "https://github.com/evocaslab/ommascore/blob/main/docs/brand.md",
+    "release": "v0.3.0",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "lib",
+      "score",
+      "omma"
+    ]
+  },
+  {
+    "name": "pre-commit-just",
+    "description": "A pre-commit and prek hook that formats justfiles and *.just modules with just --fmt.",
+    "repo": "https://github.com/evocaslab/pre-commit-just",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/pre-commit-just/blob/main/docs/brand.md",
+    "release": "v0.2.2",
+    "schemas": 0,
+    "tags": [
+      "pre-commit",
+      "just",
+      "tooling"
+    ]
+  },
+  {
+    "name": "public-ready",
+    "description": "Checks whether a repo is ready to go public (licence, runners, e-mails, private names and more).",
+    "repo": "https://github.com/evocaslab/public-ready",
+    "guide": "https://docs.evocaslab.com/public-ready/",
+    "brand_book": "https://github.com/evocaslab/public-ready/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "public-ready",
+      "security"
+    ]
+  },
+  {
+    "name": "routes",
+    "description": "Named routes for Rust web services: one registry of paths, a builder and a literal-count ratchet.",
+    "repo": "https://github.com/evocaslab/routes",
+    "guide": null,
+    "brand_book": null,
+    "release": "v0.3.0",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "web",
+      "practices"
+    ]
+  },
+  {
+    "name": "rs_lib_i_app_root_folder",
+    "description": "app_root_folder, a small Rust crate that finds an application's root folder from its executable.",
+    "repo": "https://github.com/evocaslab/rs_lib_i_app_root_folder",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/rs_lib_i_app_root_folder/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "crates-io"
+    ]
+  },
+  {
+    "name": "rs_lib_i_path_as_uri",
+    "description": "path_as_uri, a small Rust crate that formats a file path as a file:// URI a terminal can open on click.",
+    "repo": "https://github.com/evocaslab/rs_lib_i_path_as_uri",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/rs_lib_i_path_as_uri/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "crates-io"
+    ]
+  },
+  {
+    "name": "rust_crate_to_workspace",
+    "description": "A bash script that turns a single Rust crate into a Cargo workspace with the crate under rust/.",
+    "repo": "https://github.com/evocaslab/rust_crate_to_workspace",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/rust_crate_to_workspace/blob/main/docs/brand.md",
+    "release": "v0.3.0",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "cli",
+      "tooling"
+    ]
+  },
+  {
+    "name": "svgward",
+    "description": "Checks and sanitises SVG files against an allowlist, so uploaded or embedded images cannot run scripts.",
+    "repo": "https://github.com/evocaslab/svgward",
+    "guide": null,
+    "brand_book": null,
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "python",
+      "cli",
+      "svg",
+      "security"
+    ]
+  },
+  {
+    "name": "tgferry",
+    "description": "Desktop app and CLI that ferries messages between two chats of one Telegram account, by content type, with a dry run, resume and rate-limit backoff.",
+    "repo": "https://github.com/evocaslab/tgferry",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/tgferry/blob/main/docs/brand.md",
+    "release": "v0.2.37",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "tauri",
+      "vue",
+      "desktop",
+      "telegram"
+    ]
+  },
+  {
+    "name": "tierline",
+    "description": "Check a repo's development flow offline: gate tiers, time budgets and wiring.",
+    "repo": "https://github.com/evocaslab/tierline",
+    "guide": "https://docs.evocaslab.com/tierline/",
+    "brand_book": "https://github.com/evocaslab/tierline/blob/main/docs/brand.md",
+    "release": "v0.3.1",
+    "schemas": 0,
+    "tags": [
+      "rust",
+      "quality",
+      "git"
+    ]
+  },
+  {
+    "name": "ui",
+    "description": "Accessible Vue 3 components, with or without Vuetify.",
+    "repo": "https://github.com/evocaslab/ui",
+    "guide": "https://docs.evocaslab.com/ui/",
+    "brand_book": null,
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "vue"
+    ]
+  },
+  {
+    "name": "uv_upgrade",
+    "description": "uv-upx raises the dependency floors in pyproject.toml to the versions uv locks, keeping the file as written.",
+    "repo": "https://github.com/evocaslab/uv_upgrade",
+    "guide": null,
+    "brand_book": "https://github.com/evocaslab/uv_upgrade/blob/main/docs/brand.md",
+    "release": null,
+    "schemas": 0,
+    "tags": [
+      "python",
+      "rust",
+      "cli",
+      "pypi"
+    ]
+  }
+]
