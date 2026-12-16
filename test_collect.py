@@ -161,8 +161,10 @@ class CollectTest(unittest.TestCase):
             for text in ("Small example", "<h2>Mission</h2>", "A build check that sees every part."):
                 self.assertIn(text, page)
             front = (out / "index.html").read_text(encoding="utf-8")
-            for text in ('href="/projects/example/"',"Small example", 'id="period-months"', 'aria-label="2026-01: 1 commit"'):
+            for text in ('href="/projects/example/"',"Small example", 'id="period-months"', '{"slot":"2026-01","commits":1}', build.CHART_SCRIPT):
                 self.assertIn(text, front)
+            self.assertIn(f'content="{build.CHART_CSP}"', front)
+            self.assertIn(f'content="{build.CSP}"', page)
             (out / "index.html").write_text(front.replace(build.NEW_TAB, ""), encoding="utf-8")
             self.assertTrue([p for p in build.check(out) if "new tab" in p])
 
@@ -423,11 +425,29 @@ class CollectTest(unittest.TestCase):
         self.assertNotIn("light-only", build.mark_image({"name": "a", "mark": tiled}))
         self.assertIn("light-only", build.mark_image({"name": "a", "mark": bare}))
 
+    def test_a_bar_lists_the_releases_of_its_slot(self) -> None:
+        week = next(p for p in build.PERIODS if p.key == "weeks")
+        slots = [{"start": "2025-12-20"}, {"start": "2025-12-27"}]
+        releases = [
+            {"tool": "a", "tag": "v1", "date": "2025-12-26T10:00:00Z"},
+            {"tool": "a", "tag": "v2", "date": "2025-12-27T00:00:00Z"},
+            {"tool": "a", "tag": "v0", "date": "2025-12-01T00:00:00Z"},
+        ]
+        shown = build.period_releases(slots, week, releases)
+        self.assertIn('data-period="2025-12-20">', shown)
+        self.assertIn('data-period="2025-12-27">', shown)
+        self.assertNotIn("v0", shown)
+
     def test_the_vendored_ui_files_are_the_tagged_ones(self) -> None:
-        # src/static/manifest.json of evocaslab/ui v0.66.1
+        # src/static/manifest.json of evocaslab/ui v0.69.1
         for name, digest in (
             ("ui.js", "8e82577f5f6f987e9917cbd6d05e8a0ede3b9f8e3c96dcc728af96e10427318e"),
             ("ui.css", "e64132243a6d9046b9aff8e5cfcd8b134f0aa7e5ad4b8eace5997cf3f595cb53"),
+            ("tokens.css", "66169d9d16c65198d3533c0d1de98643fa9a8a990c16b8aeaf58bf192fcdcb08"),  # gitleaks:allow (sha256 of a public file, not a key)
+            ("parts.js", "7d574f22a6357df019079312200024dc06273d211e178122ce41214e5dc8b435"),
+            ("parts.css", "e687e24203dde65df49b1695deada159e509d053a082473e42aae78a7aa7be6c"),
+            ("chart.js", "08aa3507d241f178dd4be73386dc66f1e69e8f945b868b1af8f3830fa1ae3682"),
+            ("chart.css", "6a95a006e4ba290c39ff39560e908359b0869be2dcf0ac56d2cb33eb878a3312"),
         ):
             data = (Path(__file__).parent / "static" / "vendor" / name).read_bytes()
             self.assertEqual(sha256(data).hexdigest(), digest, name)

@@ -125,12 +125,19 @@ main,
   font-size: 1.1rem;
 }
 
-/* evocaslab/ui's static layer (vendor/ui.css) reads these; the colours stay EvoCASLab's. */
-:root {
+/* evocaslab/ui's static layer (vendor/) reads these; the colours stay EvoCASLab's. Twice :root, so they win over
+   vendor/tokens.css in the dark scheme too. */
+:root:root {
+  --ui-surface: var(--card);
+  --ui-surface-sunken: transparent;
+  --ui-ink: var(--fg);
+  --ui-muted: var(--muted);
   --ui-primary: var(--link);
   --ui-on-primary: var(--bg);
   --ui-border-strong: var(--muted);
+  --ui-focus: var(--focus);
   --ui-control-radius: 6px;
+  --ui-chart-1: var(--link);
 }
 
 .group > h2 {
@@ -144,10 +151,9 @@ main,
   gap: 1rem;
 }
 
+/* The card look is the kit's .ui-card; its content keeps the normal flow. */
 .tool-card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  display: block;
   padding: 1rem 1.25rem;
 }
 
@@ -157,59 +163,39 @@ main,
   font-size: 1.3rem;
 }
 
-/* One badge style; the tooltip hangs from the row, so it never leaves a narrow card. */
+/* The badge and its tooltip are the kit's (vendor/parts.css). The tooltip hangs from the row, so it never leaves a narrow
+   card. */
 .badges {
   position: relative;
   gap: 0.35rem;
-  font-size: 0.85rem;
 }
 
-.badge {
-  display: inline-flex;
-  align-items: center;
+.badges ui-badge {
+  position: static;
+}
+
+.badges .ui-badge {
   gap: 0.3em;
   min-height: 1.75rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
   color: var(--muted);
   text-decoration: none;
 }
 
-a.badge:hover {
+.badges a.ui-badge:hover {
   border-color: currentcolor;
 }
 
-.badges .ok .badge,
-.badges .passing .badge {
+.badges .ok .ui-badge,
+.badges .passing .ui-badge {
   color: var(--ok);
 }
 
-.badges .pending .badge {
+.badges .pending .ui-badge {
   color: var(--pending);
 }
 
-.badges .failing .badge {
+.badges .failing .ui-badge {
   color: var(--fail);
-}
-
-.badge:hover::after,
-.badge:focus::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 0.35rem);
-  left: 0;
-  z-index: 1;
-  max-width: 100%;
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  background: var(--fg);
-  color: var(--bg);
-}
-
-.badge:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .mdi {
@@ -415,19 +401,14 @@ td {
   color: var(--muted);
 }
 
-.finder button {
+/* The filter buttons look like the kit's chips (.ui-chip, vendor/parts.css); search.js does the filtering. */
+.finder .ui-chip {
   min-height: 2rem;
-  padding: 0.15rem 0.75rem;
-  font: inherit;
+  min-width: 0;
   font-size: 0.9rem;
-  color: var(--fg);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  cursor: pointer;
 }
 
-.finder button[aria-pressed="true"] {
+.finder .ui-chip[aria-pressed="true"] {
   color: var(--bg);
   background: var(--link);
   border-color: var(--link);
@@ -519,62 +500,14 @@ kbd {
   gap: 1rem;
 }
 
-.charts figure {
-  margin: 0;
+/* Without script a chart has no drawing; the data table below shows the numbers. */
+ui-chart:not(:defined) {
+  display: none;
 }
 
-.chart {
-  display: block;
-  width: 100%;
-  max-width: 30rem;
-}
-
-.chart .bar,
-.chart .none {
-  fill: var(--link);
-}
-
-.chart line {
-  stroke: var(--line);
-}
-
-.chart text {
-  fill: var(--muted);
-  font-size: 12px;
-}
-
-.chart .hit {
-  fill: transparent;
-}
-
-.slot:hover .hit,
-.slot:focus .hit {
-  fill: var(--line);
-}
-
-.slot:focus {
-  outline: none;
-}
-
-.slot:focus-visible .hit {
-  stroke: var(--focus);
-  stroke-width: 2;
-}
-
-.chart .value {
-  visibility: hidden;
-  fill: var(--fg);
-  font-weight: 600;
-}
-
-.slot:hover .value,
-.slot:focus .value {
-  visibility: visible;
-}
-
-/* One readout at a time: the pointer wins over the focused bar. */
-.chart:has(.slot:hover) .slot:focus:not(:hover) .value {
-  visibility: hidden;
+.period-releases {
+  max-height: 16rem;
+  overflow: auto;
 }
 
 .periods {

@@ -1,0 +1,46 @@
+/* <ui-chart> (static/chart.js): the server-drawn figure, then the same figure with buttons, tooltip and readout. The
+   look matches UiChart (src/chart/chart.css, chartFrame.css); series colours are the --ui-chart-1 ... 8 tokens with
+   fallbacks inside the SVG, everything else follows currentColor. */
+ui-chart { display: block; min-width: 0; }
+ui-chart figure { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; margin: 0; }
+ui-chart figcaption { font-weight: 600; overflow-wrap: anywhere; }
+ui-chart [data-ui-chart-plot] { position: relative; width: 100%; min-width: 0; overflow: hidden; }
+ui-chart svg { display: block; max-width: 100%; height: auto; }
+ui-chart .ui-chart__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+ui-chart .ui-chart__btn {
+  min-height: 44px; min-width: 44px; padding: 0 1rem; border: 1px solid currentColor; border-radius: var(--ui-chip-radius, 6px);
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+ui-chart .ui-chart__btn:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+ui-chart .ui-chart__btn:disabled { opacity: 0.6; cursor: default; }
+ui-chart .ui-chart__btn:focus-visible, ui-chart .ui-chart-area:focus-visible, ui-chart .ui-chart-data summary:focus-visible {
+  outline: var(--focus-ring, 2px solid currentColor); outline-offset: var(--focus-offset, 2px);
+}
+ui-chart .ui-chart__btn[aria-pressed="true"] { background: color-mix(in srgb, currentColor 15%, transparent); font-weight: 600; }
+ui-chart .ui-chart__btn[aria-pressed="false"] .ui-chart-name { text-decoration: line-through; }
+ui-chart .ui-chart-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; margin-inline-end: 0.5rem; border-radius: 2px; }
+ui-chart .ui-chart-area { position: relative; width: 100%; touch-action: pan-y; }
+ui-chart .ui-chart-overlay { position: absolute; inset: 0; pointer-events: none; }
+ui-chart .ui-chart-tip {
+  position: absolute; z-index: 1; pointer-events: none; max-width: 16rem; padding: 0.25rem 0.5rem; font-size: 0.875rem;
+  color: var(--ui-tip-fg, Canvas); background: var(--ui-tip-bg, CanvasText); border-radius: var(--ui-control-radius, 0.5rem);
+}
+ui-chart .ui-chart-tip[hidden] { display: none; }
+/* Time-range switch (buttons with data-range inside the figure) and the screen-reader-only table (data-table="sr"). */
+ui-chart .ui-chart-ranges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; }
+ui-chart:not([data-ready]) .ui-chart-ranges { display: none; }
+ui-chart .ui-chart-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ui-chart .ui-chart-readout { margin: 0; min-height: 1.5rem; font-size: 0.875rem; }
+ui-chart .ui-chart-data { overflow-x: auto; }
+ui-chart .ui-chart-data summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+ui-chart table { border-collapse: collapse; font-size: 0.875rem; }
+ui-chart caption { text-align: start; font-weight: 600; padding-block-end: 0.25rem; }
+ui-chart th, ui-chart td { padding: 0.25rem 0.75rem; border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); text-align: start; }
+@media (forced-colors: active) {
+  ui-chart .ui-chart__btn[aria-pressed="true"] { forced-color-adjust: none; background: SelectedItem; color: SelectedItemText; }
+}
+/* Print: the SVG and its table, the table open although the fold is closed, no buttons. */
+@media print {
+  ui-chart .ui-chart-data::details-content { content-visibility: visible; display: block; }
+  ui-chart .ui-chart-data > summary, ui-chart .ui-chart__tools { display: none; }
+}

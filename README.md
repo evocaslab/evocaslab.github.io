@@ -41,18 +41,19 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
 - `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
 - `static/search.js`: the Details and Share buttons (the system's share sheet, else a menu that copies the link,
   Markdown or the install command), the release links, search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
-  state in `?q=&starter=&kind=&lang=&tag=&sort=`), and arrow keys between the bars of an activity chart. The topic
+  state in `?q=&starter=&kind=&lang=&tag=&sort=`), and the count of releases a clicked chart bar keeps. The topic
   filter and tags come from each repo's GitHub topics.
-- Activity charts (commits and releases) for the last 30 days, 12 weeks or 12 months: the period switch and the value
-  shown on hover, focus or tap are CSS only.
+- Activity charts (commits and releases) for the last 30 days, 12 weeks or 12 months: `<ui-chart>` from the kit draws them
+  (value on hover, focus and tap, arrow keys; a click on a bar lists that period's releases). The period switch is CSS
+  only; without script the data table shows. The front page's CSP allows `style` attributes for the drawn SVG.
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
   "Other". `[text]` can replace a tool's GitHub description on its card.
 - Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
   (Docs or README, Source, Install), and marks that replay on click or mouse hover unless motion is reduced.
 - `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile
   README from it.
-- `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (copy button).
-  Without it the page is complete and the controls are hidden.
+- `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (tokens, copy button,
+  cards, badges with tooltips, filter chips, charts). Without script the page is complete and the controls are hidden.
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the
   brand kit of [evocaslab/site](https://evocaslab.com).
 - `.github/workflows/pages.yml`: builds on every push and pull request; on `main` and every two hours collects the data
