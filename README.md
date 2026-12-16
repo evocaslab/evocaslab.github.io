@@ -55,7 +55,7 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
 - `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (tokens, copy button,
   cards, badges with tooltips, filter chips, charts). Without script the page is complete and the controls are hidden.
 - `static/`: the stylesheet (system fonts, light and dark, the EvoCASLab colour roles) and the icons, copied from the
-  brand kit of [evocaslab/site](https://evocaslab.com).
+  EvoCASLab brand kit (see [evocaslab.com](https://evocaslab.com)).
 - `.github/workflows/pages.yml`: builds on every push and pull request; on `main` and every two hours collects the data
   and deploys (Pages source "GitHub Actions"), so a new public repository appears within about two hours.
 
