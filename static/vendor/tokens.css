@@ -1,0 +1,59 @@
+/* Design tokens for pages without Vue (docs/static-layer.md): the colour roles of brand/brand.yaml as the --ui-* variables
+   the kit's components read, light and dark, plus the radius, shadow and focus tokens. tests/staticParts.test.ts keeps the
+   values equal to brand/generated/tokens.css. Follows the OS, or <html data-theme="light|dark"> (ui.js sets it). */
+:root {
+  color-scheme: light;
+  --ui-paper: #f6f7fb;
+  --ui-surface: #fff;
+  --ui-surface-sunken: #e4e7f2;
+  --ui-ink: #14151f;
+  --ui-muted: #545868;
+  --ui-border-strong: #7b7f92;
+  --ui-primary: #a85f00;
+  --ui-on-primary: #fefefe;
+  --ui-primary-text: #8a4d00;
+  --ui-focus: #14151e;
+  --ui-card-radius: 8px;
+  --ui-chip-radius: 999px;
+  --ui-control-radius: 0.5rem;
+  --ui-card-shadow: none;
+  --ui-shadow-raised: 0 2px 8px rgb(0 0 0 / 20%);
+  --ui-shadow-overlay: 0 4px 16px rgb(0 0 0 / 25%);
+  --ui-scrim: rgb(0 0 0 / 50%);
+  --focus-ring: 2px solid var(--ui-focus);
+  --focus-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ui-paper: #111219;
+    --ui-surface: #1a1c26;
+    --ui-surface-sunken: #262938;
+    --ui-ink: #eceef8;
+    --ui-muted: #a9aec4;
+    --ui-border-strong: #878ca3;
+    --ui-primary: #ffb43a;
+    --ui-on-primary: #2b1a00;
+    --ui-primary-text: #ffd28a;
+    --ui-focus: #edeff8;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ui-paper: #111219;
+  --ui-surface: #1a1c26;
+  --ui-surface-sunken: #262938;
+  --ui-ink: #eceef8;
+  --ui-muted: #a9aec4;
+  --ui-border-strong: #878ca3;
+  --ui-primary: #ffb43a;
+  --ui-on-primary: #2b1a00;
+  --ui-primary-text: #ffd28a;
+  --ui-focus: #edeff8;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}

@@ -72,16 +72,21 @@ CSP = (
     f"default-src 'none'; script-src 'self' {BEACON_HOST}; style-src 'self'; img-src 'self'; "
     f"connect-src {REPORT_HOST}; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
 )
+# The front page's charts: <ui-chart> writes style attributes into the SVG it draws (no <style> element, no inline script).
+CHART_CSP = CSP.replace("style-src 'self';", "style-src 'self'; style-src-attr 'unsafe-inline';")
 # The snippet Cloudflare gives for docs.evocaslab.com, kept as given; its token is public. Last on every page.
 BEACON = (
     f"<script type='module' src='{BEACON_HOST}/beacon.min.js' "
     """data-cf-beacon='{"token": "6fab30e4fcc347219387cbeffeac610c"}'></script>"""
 )
-# vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): the copy button.
+# vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): tokens, the copy button, cards,
+# badges with tooltips, filter chips and charts.
+STYLES = ("vendor/tokens.css", "vendor/ui.css", "vendor/parts.css", "vendor/chart.css", "style.css")
 STATIC = (
-    "vendor/ui.css",
-    "style.css",
+    *STYLES,
     "vendor/ui.js",
+    "vendor/parts.js",
+    "vendor/chart.js",
     "search.js",
     "mark-default.svg",
     "favicon.svg",
@@ -114,8 +119,14 @@ SOCIAL_TAGS = (
     "twitter:image",
     "twitter:image:alt",
 )
-# The only scripts a page may load, and only the front and project pages.
-SCRIPT = '<script src="/vendor/ui.js" defer></script>\n<script src="/search.js" defer></script>'
+# The only scripts a page may load, and only the front and project pages (charts: the front page only).
+SCRIPT = (
+    '<script src="/vendor/ui.js" defer></script>\n<script src="/vendor/parts.js" defer></script>\n'
+    '<script src="/search.js" defer></script>'
+)
+CHART_SCRIPT = '<script src="/vendor/chart.js" defer></script>'
+# A chart's data (<ui-chart>): the browser does not run it, so it needs no script-src source; "<" is escaped inside it.
+CHART_DATA = re.compile(r'<script type="application/json">[^<]*</script>')
 SORTS = (
     ("curated", "Curated"),
     ("name", "Name"),
@@ -409,6 +420,10 @@ def layout(page: Page) -> str:
         else '<meta name="robots" content="noindex">'
     )
     script = f"\n{SCRIPT}" if page.script else ""
+    charted = "<ui-chart" in page.body
+    if charted:
+        script += f"\n{CHART_SCRIPT}"
+    styles = "\n".join(f'<link rel="stylesheet" href="/{name}">' for name in STYLES)
     head_meta += "".join(
         f'\n<link rel="alternate" type="application/atom+xml" title="{free(title)}" href="{esc(href)}">'
         for href, title in page.feeds
@@ -416,7 +431,7 @@ def layout(page: Page) -> str:
     return new_tabs(f"""<!doctype html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="{CSP}">
+<meta http-equiv="Content-Security-Policy" content="{CHART_CSP if charted else CSP}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -425,8 +440,7 @@ def layout(page: Page) -> str:
 <meta name="description" content="{free(page.description)}">
 {head_meta}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/vendor/ui.css">
-<link rel="stylesheet" href="/style.css">{script}
+{styles}{script}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -457,14 +471,17 @@ tracking individuals (Cloudflare Web Analytics). Links to other sites open in a 
 """)
 
 
-def badge(key: str, text: str, url: str | None, tip: str, css: str = "") -> str:
+def badge(key: str, text: str, url: str | None, tip: str, ident: str, css: str = "") -> str:
     """One badge style for every status and number: an icon, a few characters and the full sentence as tooltip.
 
-    The tooltip is the accessible name too; a badge with nowhere to go can still be focused or tapped to read it."""
+    The tooltip (evocaslab/ui's <ui-badge>: hover, focus, tap, Escape closes) is the accessible name too; a badge with
+    nowhere to go is a button, so it can still be focused or tapped to read it."""
     shown = f"{mdi(key)}<span>{esc(text)}</span>"
-    named = f'class="badge" aria-label="{free(tip)}" data-tip="{free(tip)}"'
-    inner = f'<a {named} href="{esc(url)}">{shown}</a>' if url else f'<span {named} role="img" tabindex="0">{shown}</span>'
-    return f'<li class="{css}">{inner}</li>' if css else f"<li>{inner}</li>"
+    named = f'class="ui-badge" aria-label="{free(tip)}"'
+    inner = f'<a {named} href="{esc(url)}">{shown}</a>' if url else f'<button type="button" {named}>{shown}</button>'
+    tooltip = f'<span role="tooltip" id="tip-{esc(ident)}-{key}">{free(tip)}</span>'
+    item = f"<ui-badge>{inner}{tooltip}</ui-badge>"
+    return f'<li class="{css}">{item}</li>' if css else f"<li>{item}</li>"
 
 
 def short(count: int) -> str:
@@ -478,34 +495,37 @@ def short(count: int) -> str:
 def badges(tool: dict[str, Any]) -> str:
     """Release, CI and public numbers of a card; a zero or unknown one is not shown, except a published package."""
     found: list[str] = []
+    name = str(tool.get("name") or "")
     release, tag = tool.get("release"), tool.get("tag")
     released = https(tool.get("release_url"))
     when = str(tool.get("released_at") or "")[:10]
     on = f" on {when}" if when else ""
     if isinstance(release, str) and release:
-        found.append(badge("release", release, released, f"Released {release}{on}", "ok"))
+        found.append(badge("release", release, released, f"Released {release}{on}", name, "ok"))
     elif isinstance(tag, str) and tag:
-        found.append(badge("release", tag, released, f"Tagged {tag}{on}", "ok"))
+        found.append(badge("release", tag, released, f"Tagged {tag}{on}", name, "ok"))
     else:
-        found.append(badge("release", "unreleased", None, "No release yet", "pending"))
+        found.append(badge("release", "unreleased", None, "No release yet", name, "pending"))
     repo = https(tool.get("repo"))
     if repo and (state := tool.get("ci")) in ("passing", "failing"):
-        found.append(badge(state, "CI", f"{repo}/actions", f"CI {state} on the default branch", state))
+        found.append(badge(state, "CI", f"{repo}/actions", f"CI {state} on the default branch", name, state))
     if repo and (stars := int(tool.get("stars") or 0)):
         # The repo page, not /stargazers: GitHub answers 404 there to a visitor who is not signed in.
-        found.append(badge("star", short(stars), repo, f"{stars:,} {'star' if stars == 1 else 'stars'} on GitHub"))
+        tip = f"{stars:,} {'star' if stars == 1 else 'stars'} on GitHub"
+        found.append(badge("star", short(stars), repo, tip, name))
     if licence := str(tool.get("license") or ""):
-        found.append(badge("licence", licence, https(tool.get("license_url")), f"{licence} licence"))
+        found.append(badge("licence", licence, https(tool.get("license_url")), f"{licence} licence", name))
     for entry in tool.get("downloads") or []:
         if url := https(entry.get("url")):
             registry, count = str(entry["registry"]), entry.get("count")
+            ident = f"{name}-{registry}"
             if count is None:
-                found.append(badge("download", registry, url, f"Published on {registry}; no download number"))
+                found.append(badge("download", registry, url, f"Published on {registry}; no download number", ident))
                 continue
             period = "" if registry == "crates.io" else " last month"
             noun = "download" if count == 1 else "downloads"
             tip = f"{int(count):,} {noun} on {registry}{period}"
-            found.append(badge("download", f"{registry} {short(int(count))}", url, tip))
+            found.append(badge("download", f"{registry} {short(int(count))}", url, tip, ident))
     return f'<ul class="badges" aria-label="Status and numbers">{"".join(found)}</ul>'
 
 
@@ -799,7 +819,7 @@ def tool_card(tool: dict[str, Any], order: int = 0, starters: tuple[tuple[str, s
     starter_items = "".join(label("starter", title_) for _, title_ in starters)
     starter_list = f'\n<ul class="tags" aria-label="Starter pack">{starter_items}</ul>' if starters else ""
     downloads = sum(int(d.get("count") or 0) for d in tool.get("downloads") or [])
-    return f"""<article class="tool-card" id="{name}" aria-labelledby="{name}-title" data-search="{free(searched)}"
+    return f"""<article class="ui-card tool-card" id="{name}" aria-labelledby="{name}-title" data-search="{free(searched)}"
 data-kind="{free(" ".join(kinds))}" data-lang="{free(language)}" data-tags="{free(" ".join(topics))}"
 data-starter="{free("|".join(t for _, t in starters))}" data-order="{order}" data-name="{free(title.lower())}"
 data-released="{free(tool.get("released_at") or "")}" data-active="{free(tool.get("active_at") or "")}"
@@ -831,7 +851,7 @@ def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
         if (value := str(tool.get(key) or ""))
     )
     body = f"""<p><a href="/#{name}">All projects</a></p>
-<article class="tool-card tool-page" id="{name}" aria-labelledby="{name}-title">
+<article class="ui-card tool-card tool-page" id="{name}" aria-labelledby="{name}-title">
 <div class="card-head">
 {mark_image(tool)}
 <div>
@@ -970,7 +990,7 @@ def filter_group(kind: str, legend: str, values: list[str]) -> str:
     if not values:
         return ""
     buttons = "".join(
-        f'<button type="button" data-filter="{kind}" data-value="{free(v)}" aria-pressed="false">'
+        f'<button type="button" class="ui-chip" data-filter="{kind}" data-value="{free(v)}" aria-pressed="false">'
         f"{icon(v)}{esc(v)}</button>"
         for v in values
     )
@@ -1047,8 +1067,12 @@ class Period:
     unit: str
     slot: str  # a slot's name; {} is its first day
 
+    def x(self, start: str) -> str:
+        """A slot's value on the axis; the releases of the slot carry it as data-period."""
+        return start[:7] if self.key == "months" else start
+
     def label(self, start: str) -> str:
-        return self.slot.format(start[:7] if self.key == "months" else start)
+        return self.slot.format(self.x(start))
 
 
 PERIODS = (
@@ -1059,65 +1083,64 @@ PERIODS = (
 CHECKED = "weeks"
 
 
-def bar_chart(slots: list[dict[str, Any]], key: str, period: Period) -> str:
-    """One series and one axis: a bar per slot. Hover, focus or a tap shows a slot's value above the bars.
-
-    The peak and the last bar are labelled; style.css does the showing, so it works without a script.
-    """
+def bar_chart(slots: list[dict[str, Any]], key: str, period: Period, releases: str) -> str:
+    """One series and one axis: a bar per slot, drawn by <ui-chart>. A click on a bar lists its releases in RELEASES."""
     title = f"{key.capitalize()} per {period.unit}"
     values = [int(s[key]) for s in slots]
-    top = max(values) or 1
-    width, base, tall = 360, 128, 88
-    step = width / len(values)
-    bars: list[str] = []
-    for i, (slot, value) in enumerate(zip(slots, values, strict=True)):
-        x, w = i * step + 1, step - 2
-        h = max(value * tall / top, 2) if value else 0
-        r = min(4.0, h, w / 2)
-        if h:
-            bar = (
-                f'<path class="bar" d="M{x:.1f} {base}v{r - h:.1f}q0 {-r:.1f} {r:.1f} {-r:.1f}h{w - 2 * r:.1f}'
-                f'q{r:.1f} 0 {r:.1f} {r:.1f}v{h - r:.1f}z"/>'
-            )
-        else:
-            bar = f'<rect class="none" x="{x:.1f}" y="{base - 1}" width="{w:.1f}" height="1"/>'
-        noun = key.removesuffix("s") if value == 1 else key
-        said = esc(f"{period.label(slot['start'])}: {value} {noun}")
-        peak = ""
-        if value and (i == values.index(max(values)) or i == len(values) - 1):
-            peak = f'<text class="peak" x="{x + w / 2:.1f}" y="{base - h - 5:.1f}" text-anchor="middle">{value}</text>'
-        bars.append(
-            f'<g class="slot" tabindex="0" role="img" aria-label="{said}">'
-            f'<rect class="hit" x="{i * step:.1f}" y="24" width="{step:.1f}" height="{base - 24}"/>{bar}{peak}'
-            f'<text class="value" x="{width / 2:.0f}" y="14" text-anchor="middle">{said}</text></g>'
-        )
     best = period.label(slots[values.index(max(values))]["start"])
-    summary = (
-        f"{title} over {period.name}: {sum(values)} in total, at most {max(values)} ({best}). "
-        "Arrow keys move between the bars."
-    )
-    first, last = slots[0]["start"], slots[-1]["start"]
-    if period.key == "months":
-        first, last = first[:7], last[:7]
+    spec = {
+        "kind": "bar",
+        "title": title,
+        "summary": f"{title} over {period.name}: {sum(values)} in total, at most {max(values)} ({best}).",
+        "x": {"field": "slot", "label": period.unit.capitalize(), "type": "category"},
+        "y": {"field": key, "label": key.capitalize()},
+    }
+    rows = [{"slot": period.x(s["start"]), key: int(s[key])} for s in slots]
+    data = json.dumps({"spec": spec, "rows": rows}, separators=(",", ":")).replace("<", "\\u003c")
+    listed = f' data-list="#{releases}"' if releases else ""
     return (
-        f'<figure><figcaption>{title}</figcaption>\n'
-        f'<svg class="chart" viewBox="0 0 {width} 148" role="group" aria-label="{esc(summary)}">'
-        f'<line x1="0" y1="{base}" x2="{width}" y2="{base}"/>{"".join(bars)}'
-        f'<text x="0" y="144">{esc(first)}</text>'
-        f'<text x="{width}" y="144" text-anchor="end">{esc(last)}</text></svg>\n</figure>'
+        f'<ui-chart data-height="240"{listed}><figure><figcaption>{title}</figcaption>\n'
+        f'<div data-ui-chart-plot></div>\n<script type="application/json">{data}</script></figure></ui-chart>'
     )
 
 
-def activity_period(slots: list[dict[str, Any]], period: Period) -> str:
+def period_releases(slots: list[dict[str, Any]], period: Period, releases: list[dict[str, str]]) -> str:
+    """The releases inside the period's slots, newest first, each marked with its slot."""
+    starts = [(str(s["start"]), period.x(s["start"])) for s in slots]
+    items: list[str] = []
+    for release in sorted(releases, key=lambda r: r["date"], reverse=True):
+        when = str(release["date"])[:10]
+        slot = next((x for start, x in reversed(starts) if start <= when), None)
+        if slot is None:
+            continue
+        url = https(release.get("url"))
+        name = f"{free(release['tool'])} {free(release['tag'])}"
+        link = f'<a href="{esc(url)}">{name}</a>' if url else name
+        items.append(f'<li data-period="{esc(slot)}">{day(release["date"])} · {link}</li>')
+    if not items:
+        return ""
+    ident = f"released-{period.key}"
+    return (
+        f'<h3 id="{ident}-title">Releases, {period.name}</h3>\n'
+        f'<p class="empty picked" role="status"></p>\n'
+        f'<div class="period-releases" tabindex="0" role="group" aria-labelledby="{ident}-title">\n'
+        f'<ul id="{ident}">{"".join(items)}</ul>\n</div>'
+    )
+
+
+def activity_period(slots: list[dict[str, Any]], period: Period, releases: list[dict[str, str]]) -> str:
     rows = "".join(
         f'<tr><td>{esc(period.label(s["start"]))}</td><td>{s["commits"]}</td><td>{s["releases"]}</td></tr>'
         for s in slots
     )
+    listing = period_releases(slots, period, releases)
+    target = f"released-{period.key}" if listing else ""
     return f"""<div class="period period-{period.key}">
 <div class="charts">
-{bar_chart(slots, "commits", period)}
-{bar_chart(slots, "releases", period)}
+{bar_chart(slots, "commits", period, target)}
+{bar_chart(slots, "releases", period, target)}
 </div>
+{listing}
 <details><summary>Data table, {period.name}</summary>
 <table>
 <thead><tr><th scope="col">{period.unit.capitalize()}</th><th scope="col">Commits</th>
@@ -1128,7 +1151,7 @@ def activity_period(slots: list[dict[str, Any]], period: Period) -> str:
 </div>"""
 
 
-def activity_section(activity: dict[str, Any] | None) -> str:
+def activity_section(activity: dict[str, Any] | None, tools: list[dict[str, Any]]) -> str:
     if not activity:
         return ""
     shown = [p for p in PERIODS if activity.get(p.key)]
@@ -1137,11 +1160,17 @@ def activity_section(activity: dict[str, Any] | None) -> str:
         f"{p.name}</label>"
         for p in shown
     )
-    charts = "\n".join(activity_period(activity[p.key], p) for p in shown)
+    releases = [
+        {**release, "tool": str(tool.get("title") or tool["name"])}
+        for tool in tools
+        for release in tool.get("releases") or []
+    ]
+    charts = "\n".join(activity_period(activity[p.key], p, releases) for p in shown)
     return f"""
 <section class="activity" aria-labelledby="activity">
 <h2 id="activity">Activity</h2>
-<p class="empty">All public repositories; merge commits not counted. Hover, focus or tap a bar for its number.</p>
+<p class="empty">All public repositories; merge commits not counted. Hover, focus or tap a bar for its number; a click
+also lists that period's releases.</p>
 <fieldset class="periods"><legend>Period</legend>{switches}</fieldset>
 {charts}
 </section>"""
@@ -1218,7 +1247,7 @@ See <a href="#releases">latest releases</a> and <a href="#changes">recent change
 {finder(tools, layout_)}
 <div id="tools">
 {tool_sections(tools, layout_)}
-</div>{activity_section(data.get("activity"))}{release_list(data["releases"])}{change_list(data["changes"])}"""
+</div>{activity_section(data.get("activity"), tools)}{release_list(data["releases"])}{change_list(data["changes"])}"""
     about = (
         f"Docs for the {BRAND} public projects: what each one does, its status and releases, with links to guides, "
         "source code and file-format schemas."
@@ -1586,7 +1615,8 @@ def check(out: Path) -> list[str]:
         where = page.relative_to(out)
         text = page.read_text(encoding="utf-8")
         head = _HEAD_FIRST.search(text)
-        if not head or head.group(1) != CSP:
+        charted = where.as_posix() == "index.html" and "<ui-chart" in text
+        if not head or head.group(1) != (CHART_CSP if charted else CSP):
             problems.append(f"{where}: the CSP meta tag is missing, changed or not first in <head>")
         if not _CANONICAL.search(text) and _NOINDEX not in text:
             problems.append(f"{where}: neither rel=canonical on {HOST} nor noindex")
@@ -1597,6 +1627,8 @@ def check(out: Path) -> list[str]:
         # What is left after the scripts a page may load.
         scanned = text.replace(BEACON, "", 1)
         scanned = scanned.replace(SCRIPT, "", 1) if scripted else scanned
+        if charted:
+            scanned = CHART_DATA.sub("", scanned.replace(CHART_SCRIPT, "", 1))
         problems += [
             f"{where}: {link['url']} does not open in a new tab"
             for link in _LINK.finditer(text)

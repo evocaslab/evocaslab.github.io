@@ -1,0 +1,101 @@
+/* Static parts (docs/static-layer.md): card, badge with tooltip, filter chips. Plain classes and two custom elements
+   (parts.js); no inline style, no framework. Tokens fall back to system colours, so the file also works without tokens.css. */
+.ui-card {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--ui-border-strong, GrayText) 55%, transparent);
+  border-radius: var(--ui-card-radius, 8px);
+  background: var(--ui-surface, Canvas);
+  color: var(--ui-ink, CanvasText);
+  box-shadow: var(--ui-card-shadow, none);
+}
+.ui-card__title { margin: 0; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.ui-card__body { margin: 0; overflow-wrap: anywhere; }
+.ui-card__meta { margin: 0; color: var(--ui-muted, GrayText); font-size: 0.875rem; }
+.ui-card__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* Badge: a small label; with <ui-badge> it also carries a tooltip. */
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  box-sizing: border-box;
+  padding: 0 0.625rem;
+  border: 1px solid var(--ui-border-strong, GrayText);
+  border-radius: var(--ui-chip-radius, 999px);
+  background: var(--ui-surface-sunken, transparent);
+  color: var(--ui-ink, CanvasText);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ui-badge--primary { border-color: var(--ui-primary, Highlight); background: var(--ui-primary, Highlight); color: var(--ui-on-primary, HighlightText); }
+ui-badge { position: relative; display: inline-block; }
+ui-badge button.ui-badge { cursor: help; }
+ui-badge button.ui-badge:focus-visible, .ui-chip:focus-visible {
+  outline: var(--focus-ring, 2px solid currentColor);
+  outline-offset: var(--focus-offset, 2px);
+}
+ui-badge [role="tooltip"] {
+  position: absolute;
+  z-index: 10;
+  inset-inline-start: 0;
+  inset-block-start: calc(100% + 0.375rem);
+  display: none;
+  inline-size: max-content;
+  max-inline-size: min(18rem, 80vw);
+  box-sizing: border-box;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--ui-ink, CanvasText) 30%, transparent);
+  border-radius: var(--ui-control-radius, 6px);
+  background: var(--ui-surface, Canvas);
+  color: var(--ui-ink, CanvasText);
+  box-shadow: var(--ui-shadow-raised, 0 2px 8px rgb(0 0 0 / 20%));
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+}
+/* Hover (mouse only), keyboard focus, or a tap (data-open, set by parts.js). Escape sets data-dismissed until the pointer or focus leaves. */
+ui-badge[data-open]:not([data-dismissed]) [role="tooltip"],
+ui-badge:has(> .ui-badge:focus-visible):not([data-dismissed]) [role="tooltip"] { display: block; }
+@media (hover: hover) {
+  ui-badge:hover:not([data-dismissed]) [role="tooltip"] { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ui-badge [role="tooltip"] { animation: ui-badge-in 0.12s ease-out; }
+  @keyframes ui-badge-in { from { opacity: 0; } }
+}
+
+/* Filter chips: toggle buttons that show and hide the items of a list (data-target). Without script they stay hidden and every item shows.
+   .ui-chip is the look alone too, for a page whose own script filters (it then sets aria-pressed itself). */
+ui-chips { display: block; }
+ui-chips:not(:defined) { display: none; }
+ui-chips [role="group"] { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; }
+.ui-chip {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: 0 0.875rem;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: var(--ui-chip-radius, 999px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ui-chip:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.ui-chip[aria-pressed="true"] { border-color: currentColor; background: color-mix(in srgb, currentColor 18%, transparent); font-weight: 600; }
+@media (forced-colors: active) {
+  ui-badge .ui-badge--primary, .ui-chip[aria-pressed="true"] { forced-color-adjust: none; background: SelectedItem; color: SelectedItemText; }
+}
+@media print {
+  ui-chips { display: none; }
+  ui-badge [role="tooltip"] { display: none !important; }
+}
