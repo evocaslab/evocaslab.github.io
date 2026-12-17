@@ -611,6 +611,14 @@ button.button {
   background: transparent;
 }
 
+/* Icon and label on one line for the plain buttons (Copy, Clear); [hidden] still wins. */
+button:has(> .mdi) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+}
+
 .share-status {
   align-self: center;
   color: var(--muted);
