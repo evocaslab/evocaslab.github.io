@@ -168,6 +168,18 @@ class CollectTest(unittest.TestCase):
             (out / "index.html").write_text(front.replace(build.NEW_TAB, ""), encoding="utf-8")
             self.assertTrue([p for p in build.check(out) if "new tab" in p])
 
+    def test_every_button_shows_an_icon(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "site"
+            build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
+            for file in out.rglob("*.html"):
+                text = file.read_text(encoding="utf-8")
+                for button in re.findall(r"<button\b.*?</button>", text, re.DOTALL):
+                    self.assertRegex(button, "<svg|<img", f"{file.name}: {button}")
+        script = (Path(__file__).parent / "static" / "search.js").read_text(encoding="utf-8")
+        for key in ("link", "copy", "install"):
+            self.assertIn(f'"{build.MDI[key]}"', script)
+
     def test_release_notes_are_grouped_by_change_type(self) -> None:
         pull = "https://github.com/evocaslab/example/pull/2"
         body = (

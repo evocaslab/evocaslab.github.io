@@ -224,6 +224,9 @@ MDI = {
         "5,17C21,17 22.56,16 22,14L19.05,7H21V5H14.83C14.4,3.8 13.27,3 12,3M12,5A1,1 0 0,1 13,6A1,1 0 0,1 12,"
         "7A1,1 0 0,1 11,6A1,1 0 0,1 12,5M5.5,10.25L7,14H4L5.5,10.25M18.5,10.25L20,14H17L18.5,10.25Z"
     ),
+    "close": (
+        "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
+    ),
     "download": (
         "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"
     ),
@@ -608,7 +611,7 @@ def install_line(command: str) -> str:
     """The install command with evocaslab/ui's ui-copy button."""
     return (
         f'<p class="install"><code>{free(command)}</code>\n<ui-copy data-text="{free(command)}">'
-        '<button type="button"><span data-when="idle">Copy</span>'
+        f'<button type="button">{mdi("copy")}<span data-when="idle">Copy</span>'
         '<span data-when="copied" role="status">Copied</span>'
         '<span data-when="failed" role="status">Copy failed</span></button></ui-copy></p>'
     )
@@ -795,7 +798,7 @@ def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
 <dialog class="quick-look" id="{name}-details" aria-labelledby="{name}-details-title">
 <div class="dialog-head">
 <h4 id="{name}-details-title">{free(title)}</h4>
-<button type="button" class="button" command="close" commandfor="{name}-details">Close</button>
+<button type="button" class="button" command="close" commandfor="{name}-details">{mdi("close")}Close</button>
 </div>
 <p>{markdown(text)}</p>{install}
 <h4>Latest release</h4>
@@ -1194,7 +1197,7 @@ def finder(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
     filter_group("tag", "Topic", topics)}
 </details>
 <p class="result"><span id="count" role="status"></span>
-<button type="button" id="clear" hidden>Clear</button></p>
+<button type="button" id="clear" hidden>{mdi("close")}Clear</button></p>
 </div>
 <p class="empty" id="none" hidden>No project matches. Press <kbd>Esc</kbd> to see them all.</p>"""
 
