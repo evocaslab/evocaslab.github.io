@@ -80,8 +80,8 @@ BEACON = (
     """data-cf-beacon='{"token": "6fab30e4fcc347219387cbeffeac610c"}'></script>"""
 )
 # vendor/ is the framework-free static layer of evocaslab/ui (static/vendor/README.md): tokens, the copy button, cards,
-# badges with tooltips, filter chips and charts.
-STYLES = ("vendor/tokens.css", "vendor/ui.css", "vendor/parts.css", "vendor/chart.css", "style.css")
+# badges with tooltips, filter chips, charts and the layout shared by the docs sites.
+STYLES = ("vendor/tokens.css", "vendor/ui.css", "vendor/parts.css", "vendor/chart.css", "vendor/layout.css", "style.css")
 STATIC = (
     *STYLES,
     "vendor/ui.js",
