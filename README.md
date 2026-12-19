@@ -6,6 +6,16 @@ links, a Details dialog and a Share button that sends the project's page), each 
 site at `https://docs.evocaslab.com/<name>/`. A project's page is `/projects/<name>/` (releases at `#releases`); the
 former `/tools/<name>/` redirects there and its `releases.atom` is still served.
 
+## In plain words
+
+Think of this site (`docs.evocaslab.com`) as the front-lobby directory board for EvoCASLab's public
+software. Just as a building directory lists every office on one board with a short description and
+directions to the right floor, this website gathers every public EvoCASLab project into one place.
+Each project gets a clear card showing what it does, its latest release notes, and direct links to
+its documentation and source code. Whenever a new public project is added or updated, the directory
+refreshes itself automatically so anyone can browse or search everything from a single starting
+page.
+
 ## Layout
 
 - `collect.py`: writes `data.json` from public GitHub data: every public, not archived repo of the organisation (except
