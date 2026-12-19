@@ -460,6 +460,8 @@ class CollectTest(unittest.TestCase):
             ("parts.css", "e687e24203dde65df49b1695deada159e509d053a082473e42aae78a7aa7be6c"),
             ("chart.js", "08aa3507d241f178dd4be73386dc66f1e69e8f945b868b1af8f3830fa1ae3682"),
             ("chart.css", "6a95a006e4ba290c39ff39560e908359b0869be2dcf0ac56d2cb33eb878a3312"),
+            # The copy of src/static/layout.css at the commit its header names, header included.
+            ("layout.css", "1ee3c3b53764fae936528d02262089c246f4e9a3e3e97da9085f0c03ec3e9487"),
         ):
             data = (Path(__file__).parent / "static" / "vendor" / name).read_bytes()
             self.assertEqual(sha256(data).hexdigest(), digest, name)
