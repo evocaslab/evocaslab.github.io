@@ -33,6 +33,9 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   python3 -m http.server -d _site 8000
   ```
 
+- `explainers/<name>.md`, `explainers.py`: one plain-language intro per tool (front matter `name`, `status`, `summary`;
+  headings, lists, fenced code, `<https://...>` links). A tool with a project page shows its intro there (`#intro`, an
+  "Intro" button on its card); one without (`coming`) gets `/tools/<name>/` and a line under "Coming" on the front page.
 - `qr.py`: a small QR encoder (byte mode, error correction L or M, versions 1 to 10, standard library only) that draws
   an SVG. The build writes `qr/<name>.svg` (the canonical URL of a project's page, shown in the Details dialog) and
   `badges/<name>.svg` (name and latest version in the brand colour, offered as a README Markdown snippet). A project

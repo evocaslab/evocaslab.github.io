@@ -57,6 +57,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import explainers
 import qr
 
 HERE = Path(__file__).resolve().parent
@@ -726,6 +727,8 @@ def action_links(tool: dict[str, Any]) -> str:
         actions.append(action("readme", f"{repo}#readme", "README", " primary"))
     if repo:
         actions.append(action("github", repo, "Source"))
+    if tool.get("intro"):
+        actions.append(action("readme", f"{tool_path(tool)}#intro", "Intro"))
     return "".join(actions)
 
 
@@ -929,7 +932,47 @@ data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 </article>"""
 
 
-def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
+def intro_section(item: explainers.Explainer) -> str:
+    """A tool's explainer under its project page: what it is for, an example, when not to use it."""
+    return (
+        f'\n<section class="explainer" id="intro" aria-labelledby="intro-title">\n<h2 id="intro-title">Intro: '
+        f"{explainers.inline(item.title)}</h2>\n{item.body}\n</section>"
+    )
+
+
+def coming_path(item: explainers.Explainer) -> str:
+    return f"/tools/{item.name}/"
+
+
+def coming_page(item: explainers.Explainer) -> Page:
+    """The page of a tool with no public project yet (status coming or seed): its explainer, with a chip."""
+    chip = f'<ul class="tags" aria-label="Status">{label("tag", item.status)}</ul>'
+    body = f"""<p><a href="/#coming">All projects</a></p>
+<article class="tool-page explainer" id="intro" aria-labelledby="intro-title">
+<h1 id="intro-title">{explainers.inline(item.title)}</h1>
+<p class="lead">{free(item.summary)}</p>
+{chip}
+{item.body}
+</article>"""
+    return Page(coming_path(item), f"{coming_path(item).lstrip('/')}index.html", f"{item.title} · {BRAND} docs",
+                item.summary, body)
+
+
+def coming_list(items: list[explainers.Explainer]) -> str:
+    """The front page's list of tools that have an intro but no public project yet."""
+    if not items:
+        return ""
+    rows = "\n".join(
+        f'<li><a href="{coming_path(i)}">{explainers.inline(i.title)}</a> ({esc(i.status)}): {free(i.summary)}</li>'
+        for i in items
+    )
+    return (
+        '\n<section class="group" aria-labelledby="coming">\n<h2 id="coming">Coming</h2>\n'
+        f"<ul>\n{rows}\n</ul>\n</section>"
+    )
+
+
+def tool_page(tool: dict[str, Any], text: str | None, card: Path, intro: explainers.Explainer | None = None) -> Page:
     """One tool: what its card shows, plus the brand's mission and vision."""
     name = esc(tool["name"])
     title = str(tool.get("title") or tool["name"])
@@ -954,7 +997,7 @@ def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
 {badges(tool)}
 <p>{markdown(text)}</p>
 <div class="actions">{action_links(tool)}{share}{card_details(tool)}</div>{follow_block(tool)}{extra_links(tool)}{stated}{tag_list(tool)}
-</article>{release_section(tool)}"""
+</article>{intro_section(intro) if intro else ""}{release_section(tool)}"""
     feeds = ((feed_path(tool), f"{title} releases"),) if tool.get("releases") else ()
     return Page(
         tool_path(tool),
@@ -1326,7 +1369,9 @@ def change_list(changes: list[dict[str, str]]) -> str:
 </section>"""
 
 
-def index_page(data: dict[str, Any], layout_: dict[str, Any]) -> Page:
+def index_page(
+    data: dict[str, Any], layout_: dict[str, Any], coming: list[explainers.Explainer] | None = None
+) -> Page:
     tools = data["tools"]
     generated = data["generated"]
     updated = f'<time datetime="{esc(generated)}">{esc(generated[:10])} {esc(generated[11:16])} UTC</time>'
@@ -1340,7 +1385,7 @@ See <a href="#releases">latest releases</a> and <a href="#changes">recent change
 {finder(tools, layout_)}
 <div id="tools">
 {tool_sections(tools, layout_)}
-</div>{activity_section(data.get("activity"), tools)}{release_list(data["releases"])}{change_list(data["changes"])}"""
+</div>{coming_list(coming or [])}{activity_section(data.get("activity"), tools)}{release_list(data["releases"])}{change_list(data["changes"])}"""
     about = (
         f"Docs for the {BRAND} public projects: what each one does, its status and releases, with links to guides, "
         "source code and file-format schemas."
@@ -1527,11 +1572,21 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
         shutil.rmtree(out)
     out.mkdir(parents=True)
     hand = load_layout(HERE / "site.toml")
-    pages = [index_page(data, hand), schemas_page(tools, schemas, data["served_schemas"]), not_found_page(tools)]
+    intros = explainers.load(HERE / "explainers")
+    names = {t["name"] for t in tools}
+    for tool in tools:
+        tool["intro"] = tool["name"] in intros
+    coming = [i for i in intros.values() if i.name not in names]
+    pages = [
+        index_page(data, hand, coming),
+        *map(coming_page, coming),
+        schemas_page(tools, schemas, data["served_schemas"]),
+        not_found_page(tools),
+    ]
     texts = hand.get("text", {})
     cards = out / CARDS
     draw_cards([card_job(t, texts.get(t["name"])) for t in tools], cards)
-    pages += [tool_page(t, texts.get(t["name"]), cards / f"{t['name']}.png") for t in tools]
+    pages += [tool_page(t, texts.get(t["name"]), cards / f"{t['name']}.png", intros.get(t["name"])) for t in tools]
     for page in pages:
         target = out / page.file
         target.parent.mkdir(parents=True, exist_ok=True)

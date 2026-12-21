@@ -325,7 +325,7 @@ class CollectTest(unittest.TestCase):
             self.assertIn('rel="self" type="application/atom+xml" href="https://docs.evocaslab.com/projects/', feed)
             sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
             self.assertIn("<loc>https://docs.evocaslab.com/projects/example/</loc>", sitemap)
-            self.assertNotIn("/tools/", sitemap)
+            self.assertNotIn("/tools/example/", sitemap)  # the old address; an intro page may live under /tools/
 
     def test_marks_that_could_run_or_load_are_refused(self) -> None:
         svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
