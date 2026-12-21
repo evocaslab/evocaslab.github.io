@@ -34,9 +34,10 @@
   box-sizing: border-box;
 }
 
-/* Above 1440 px the whole page grows with the screen: 18 px at 1920, 22 px at 2560, at most 24 px. */
-html {
-  font-size: clamp(100%, 100% + (100vw - 90rem) * 0.005, 150%);
+/* Layout shared by the docs sites (root size, page width, reading measure) is vendor/layout.css, linked before this
+   file. The page grows with the screen up to 120rem; below 60rem it is the full width. */
+:root {
+  --layout-min: 60rem;
 }
 
 body {
@@ -79,8 +80,7 @@ code {
 .site-header,
 main,
 .site-footer {
-  /* Grows with the screen up to 120rem; below 60rem it is the full width as before. */
-  max-width: clamp(60rem, 80vw + 10rem, 120rem);
+  max-width: var(--layout-width);
   margin: 0 auto;
   padding: 1rem;
 }
@@ -97,7 +97,7 @@ main > details > p,
 .version p,
 .version li,
 .lead {
-  max-width: 70ch;
+  max-width: var(--measure);
 }
 
 .site-header {
@@ -520,6 +520,29 @@ kbd {
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+
+/* Follow and badge blocks of a project page, and the QR code folded in the details dialog. */
+.follow h2,
+.embed h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+}
+
+.badge-preview {
+  vertical-align: middle;
+}
+
+.qr {
+  margin-top: 0.75rem;
+}
+
+.qr img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0;
+  image-rendering: pixelated;
 }
 
 .charts {

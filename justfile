@@ -5,6 +5,7 @@ set quiet
 q-check:
     python3 -B -m unittest -q
     python3 build.py --data testdata/data.json --out _site
+    if command -v lychee >/dev/null; then lychee --offline --no-progress --root-dir "$PWD/_site" '_site/**/*.html'; else echo "lychee not installed: the link check runs in pages.yml"; fi
 
 # Draw the site card a shared link shows (static/og-card.png); run after the mark or its words change
 [group('dev')]

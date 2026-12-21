@@ -21,7 +21,6 @@ import argparse
 import base64
 import html
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -32,12 +31,13 @@ TARGET = HERE / "static" / "og-card.png"
 FAVICON = HERE / "static" / "favicon.svg"
 FONTS = [Path("/usr/share/fonts/truetype/dejavu") / f"DejaVuSans{weight}.ttf" for weight in ("", "-Bold")]
 WIDTH = 1000  # the text-safe width
-# Characters XML 1.0 does not allow, even escaped.
-_NOT_XML = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+# The code point ranges XML 1.0 allows; any other character is not allowed, even escaped.
+_XML_RANGES = ((0x9, 0xA), (0xD, 0xD), (0x20, 0xD7FF), (0xE000, 0xFFFD), (0x10000, 0x10FFFF))
 
 
 def xml(text: str) -> str:
-    return html.escape(_NOT_XML.sub("", text), quote=True)
+    kept = "".join(c for c in text if any(low <= ord(c) <= high for low, high in _XML_RANGES))
+    return html.escape(kept, quote=True)
 
 
 def width(text: str, size: int) -> float:
