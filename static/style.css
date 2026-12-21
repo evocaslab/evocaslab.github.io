@@ -178,6 +178,38 @@ main > details > p,
   padding: 1rem 1.25rem;
 }
 
+/* A catalog card lifts on hover and keyboard focus: colour and shadow only, so nothing moves. The transition is off
+   under reduced motion; a finger on a touch screen gets the pressed state. */
+.tool-card.openable {
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+
+.tool-card.openable:hover,
+.tool-card.openable:focus-within {
+  border-color: var(--link);
+  background: color-mix(in srgb, var(--link) 7%, var(--card));
+  box-shadow: 0 0 0 1px var(--link);
+}
+
+.tool-card.openable:active {
+  background: color-mix(in srgb, var(--link) 14%, var(--card));
+}
+
+.tool-card.openable:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-card.openable {
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      box-shadow 0.15s;
+  }
+}
+
 .tool-card h3 {
   margin: 0 0 0.5rem;
   line-height: 1.25;
@@ -262,7 +294,8 @@ main > details > p,
   flex-basis: 100%;
 }
 
-.links a {
+.links a,
+.icon-link {
   display: inline-flex;
   align-items: center;
   gap: 0.3em;

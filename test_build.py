@@ -1,0 +1,91 @@
+"""The catalog card and its details, checked on the generated HTML: python3 -m unittest."""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+import build
+
+HERE = Path(__file__).parent
+
+
+class CardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        data = json.loads((HERE / "testdata/data.json").read_text(encoding="utf-8"))
+        bare = copy.deepcopy(data["tools"][0])
+        bare.update(name="bare", title="bare", tagline="", description="Has nothing but a repo.")
+        for key in ("mission", "vision", "release", "tag", "released_at", "release_note", "releases", "install"):
+            bare.pop(key, None)
+        bare["downloads"] = []
+        data["tools"].append(bare)
+        (root / "data.json").write_text(json.dumps(data), encoding="utf-8")
+        build.build(root / "data.json", root / "out")
+        cls.index = (root / "out/index.html").read_text(encoding="utf-8")
+        cls.script = (HERE / "static/search.js").read_text(encoding="utf-8")
+        cls.css = (HERE / "static/style.css").read_text(encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.tmp.cleanup()
+
+    def card(self, name: str) -> str:
+        found = re.search(rf'<article class="ui-card tool-card" id="{name}".*?</article>', self.index, re.DOTALL)
+        assert found
+        return found.group(0)
+
+    def card_without_dialog(self, name: str) -> str:
+        return re.sub(r"<dialog.*?</dialog>", "", self.card(name), flags=re.DOTALL)
+
+    def test_the_card_is_short(self) -> None:
+        card = self.card_without_dialog("example")
+        self.assertIn('class="tagline"', card)
+        for gone in ("Mission", "Vision", "Show what a tool page holds", "Install", "Brand", "First release."):
+            self.assertNotIn(gone, card)
+        self.assertEqual(card.count('class="button'), 3, "two actions and the Details button")
+
+    def test_the_details_hold_the_rest_at_a_stable_address(self) -> None:
+        card = self.card("example")
+        self.assertIn('id="example-details"', card)
+        self.assertIn('commandfor="example-details"', card)
+        for kept in ("<h4>Mission</h4>", "<h4>Vision</h4>", "Latest release", "First release."):
+            self.assertIn(kept, card)
+
+    def test_an_empty_block_is_hidden_or_says_where_it_is_filed(self) -> None:
+        card = self.card("bare")
+        self.assertNotIn("Mission", card)
+        self.assertNotIn("Vision", card)
+        self.assertRegex(card, r"No release yet\. Releases appear here after the first tag on")
+        self.assertNotRegex(card, r"No release yet\.</p>")
+
+    def test_every_link_with_a_known_kind_has_an_icon_and_its_text(self) -> None:
+        page = (Path(self.tmp.name) / "out/projects/example/index.html").read_text(encoding="utf-8")
+        for text in ("Atom feed of these releases", "v1.0.0 on GitHub", "Docs", "Source"):
+            found = re.search(rf'<a [^>]*>(<svg class="mdi".*?</svg>)?{re.escape(text)}', page)
+            self.assertTrue(found and found.group(1), f"{text} has no icon")
+        self.assertEqual(len(re.findall(r'<svg class="mdi"[^>]*aria-hidden="true"', page)), page.count('<svg class="mdi"'))
+
+    def test_the_script_opens_closes_and_restores_by_the_address(self) -> None:
+        for part in ("pushState", "hashchange", "popstate", "history.back()", 'event.key === "Enter"', "showModal"):
+            self.assertIn(part, self.script)
+
+    def test_the_highlight_moves_nothing_and_respects_reduced_motion(self) -> None:
+        self.assertRegex(self.css, r"\.tool-card\.openable:hover,\s*\.tool-card\.openable:focus-within \{")
+        self.assertIn(".tool-card.openable:active", self.css)
+        motion = re.search(r"@media \(prefers-reduced-motion: no-preference\) \{\s*\.tool-card\.openable \{", self.css)
+        self.assertTrue(motion, "the transition is only for users who accept motion")
+        hover = re.search(r"\.tool-card\.openable:hover,.*?\{(.*?)\}", self.css, re.DOTALL)
+        assert hover
+        for shifting in ("margin", "padding", "transform", "border-width"):
+            self.assertNotIn(shifting, hover.group(1))
+
+
+if __name__ == "__main__":
+    unittest.main()
