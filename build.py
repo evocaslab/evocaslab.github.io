@@ -701,12 +701,24 @@ def card_details(tool: dict[str, Any]) -> str:
     parts: list[str] = []
     if command := str(tool.get("install") or ""):
         parts.append(install_line(command))
-    if note := str(tool.get("release_note") or ""):
+    changes = [c for c in tool.get("release_changes") or [] if c.get("text")]
+    if not changes and (note := str(tool.get("release_note") or "")):
+        changes = [{"text": note, "pull": tool.get("release_pr")}]
+    if changes:
         when = str(tool.get("released_at") or "")
-        pull = https(tool.get("release_pr"))
-        number = pull.rsplit("/", 1)[-1] if pull else ""
-        link = f' (<a href="{esc(pull)}">pull request #{free(number)}</a>)' if pull else ""
-        parts.append(f"<p><b>{free(tool.get('release') or '')}</b> ({day(when)}): {markdown(note)}{link}</p>")
+
+        def line(change: dict[str, Any]) -> str:
+            pull = https(change.get("pull"))
+            number = pull.rsplit("/", 1)[-1] if pull else ""
+            link = f' (<a href="{esc(pull)}">pull request #{free(number)}</a>)' if pull else ""
+            return f"{markdown(change['text'])}{link}"
+
+        head_line = f"<b>{free(tool.get('release') or '')}</b> ({day(when)})"
+        if len(changes) == 1:
+            parts.append(f"<p>{head_line}: {line(changes[0])}</p>")
+        else:
+            items = "".join(f"<li>{line(c)}</li>" for c in changes)
+            parts.append(f"<p>{head_line}:</p><ul>{items}</ul>")
     if not parts:
         return ""
     head = f"{mdi('install')}Install" if command else f"{mdi('release')}What's new"
