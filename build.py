@@ -929,6 +929,33 @@ data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 </article>"""
 
 
+FEATURE_GROUPS = (
+    ("built", "Built", "What works today."),
+    ("partial", "Partial", "Started, not finished."),
+    ("planned", "Planned", "The public roadmap: what is not built yet."),
+)
+
+
+def feature_section(tool: dict[str, Any]) -> str:
+    """The tool's features by status; the Planned group is the roadmap, derived from the status and never typed.
+
+    A tool without features says nothing (no heading, no empty list).
+    """
+    features = [f for f in tool.get("features") or [] if f.get("name")]
+    groups = []
+    for status, heading, lead in FEATURE_GROUPS:
+        items = "".join(
+            f"<li><b>{free(f['name'])}</b>{': ' + markdown(f['summary']) if f.get('summary') else ''}</li>\n"
+            for f in features
+            if f.get("status") == status
+        )
+        if items:
+            groups.append(f'<section class="features {status}">\n<h3>{heading}</h3>\n<p>{lead}</p>\n<ul>\n{items}</ul>\n</section>')
+    if not groups:
+        return ""
+    return "\n<h2>Features</h2>\n" + "\n".join(groups)
+
+
 def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
     """One tool: what its card shows, plus the brand's mission and vision."""
     name = esc(tool["name"])
@@ -953,7 +980,7 @@ def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
 </div>{lead}
 {badges(tool)}
 <p>{markdown(text)}</p>
-<div class="actions">{action_links(tool)}{share}{card_details(tool)}</div>{follow_block(tool)}{extra_links(tool)}{stated}{tag_list(tool)}
+<div class="actions">{action_links(tool)}{share}{card_details(tool)}</div>{follow_block(tool)}{extra_links(tool)}{stated}{feature_section(tool)}{tag_list(tool)}
 </article>{release_section(tool)}"""
     feeds = ((feed_path(tool), f"{title} releases"),) if tool.get("releases") else ()
     return Page(
