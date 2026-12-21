@@ -38,7 +38,8 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   result). The check asks every indexable page for its Open Graph and X card tags and a description of 100 to 200
   characters, and each project for a card of its own.
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
-- `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
+- `justfile`: `just q-check`, the gate before a change lands (tests, a build from the test data, and an offline lychee check of every internal link; no network). The same link
+  check runs in `pages.yml` on every push and pull request.
 - `static/search.js`: the Details and Share buttons (the system's share sheet, else a menu that copies the link,
   Markdown or the install command), the release links, search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
   state in `?q=&starter=&kind=&lang=&tag=&sort=`), and the count of releases a clicked chart bar keeps. The topic

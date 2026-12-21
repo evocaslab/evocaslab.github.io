@@ -39,6 +39,13 @@ jobs:
         run: |
           python3 -B -m unittest -q
           python3 build.py --data testdata/data.json --out _site
+      # Every internal link and anchor of the built pages resolves (B-261205-docs-site-improvements); external links are
+      # not fetched here (a third-party outage must not block a deploy).
+      - name: Link check (lychee, offline)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress --root-dir ${{ github.workspace }}/_site '_site/**/*.html'
+          fail: true
       - if: github.event_name != 'pull_request'
         name: Collect public GitHub data
         run: python3 collect.py --out data.json
