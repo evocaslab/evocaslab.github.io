@@ -13,8 +13,7 @@ software. Just as a building directory lists every office on one board with a sh
 directions to the right floor, this website gathers every public EvoCASLab project into one place.
 Each project gets a clear card showing what it does, its latest release notes, and direct links to
 its documentation and source code. Whenever a new public project is added or updated, the directory
-refreshes itself automatically so anyone can browse or search everything from a single starting
-page.
+refreshes every two hours so anyone can browse everything from a single starting page.
 
 ## Layout
 
