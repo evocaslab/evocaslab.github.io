@@ -33,6 +33,12 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   python3 -m http.server -d _site 8000
   ```
 
+- `qr.py`: a small QR encoder (byte mode, error correction L or M, versions 1 to 10, standard library only) that draws
+  an SVG. The build writes `qr/<name>.svg` (the canonical URL of a project's page, shown in the Details dialog) and
+  `badges/<name>.svg` (name and latest version in the brand colour, offered as a README Markdown snippet). A project
+  page has a Follow block beside Share: the Atom feed URL with a copy button and GitHub's release watch. All of it is
+  plain HTML and SVG, so it works without script; both folders pass the same SVG check as a tool's mark.
+  `test_qr.py` checks the symbol against reference matrices made offline with segno; `test_follow.py` the block.
 - `og_card.py`: draws the link preview cards (1200x630): one per project at build time (`og/<name>.png`, its mark,
   name and tagline), and the site card of the other pages, `static/og-card.png` (`just dev-og-card`; commit the
   result). The check asks every indexable page for its Open Graph and X card tags and a description of 100 to 200

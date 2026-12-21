@@ -57,6 +57,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import qr
+
 HERE = Path(__file__).resolve().parent
 HOST = "https://docs.evocaslab.com"
 LAB = "https://evocaslab.com"
@@ -612,14 +614,91 @@ def label(kind: str, value: str) -> str:
     return f'<li data-filter="{kind}" data-value="{free(value)}">{icon(value)}{esc(value)}</li>'
 
 
-def install_line(command: str) -> str:
-    """The install command with evocaslab/ui's ui-copy button."""
+def copy_line(text: str) -> str:
+    """A line of text with evocaslab/ui's ui-copy button (the install command, the feed URL, a README snippet)."""
     return (
-        f'<p class="install"><code>{free(command)}</code>\n<ui-copy data-text="{free(command)}">'
+        f'<p class="install"><code>{free(text)}</code>\n<ui-copy data-text="{free(text)}">'
         f'<button type="button">{mdi("copy")}<span data-when="idle">Copy</span>'
         '<span data-when="copied" role="status">Copied</span>'
         '<span data-when="failed" role="status">Copy failed</span></button></ui-copy></p>'
     )
+
+
+def install_line(command: str) -> str:
+    """The install command with evocaslab/ui's ui-copy button."""
+    return copy_line(command)
+
+
+BADGE_LABEL_COLOR = "#3a3d4d"
+BADGE_COLOR = "#a85f00"  # the brand primary of vendor/tokens.css, with white text (contrast 4.9)
+BADGE_PENDING_COLOR = "#6b6f80"
+CHAR_WIDTH = 6.6  # a rough width of one character of the badge's 11 px sans-serif text
+
+
+def badge_path(tool: dict[str, Any]) -> str:
+    return f"/badges/{tool['name']}.svg"
+
+
+def badge_svg(tool: dict[str, Any]) -> str:
+    """A static README badge, name and latest version in the brand colour. Plain shapes and text: no script, style or link."""
+    name = str(tool["name"])
+    version = str(tool.get("release") or tool.get("tag") or "unreleased")
+    left = round(len(name) * CHAR_WIDTH + 14)
+    right = round(len(version) * CHAR_WIDTH + 14)
+    total = left + right
+    color = BADGE_COLOR if tool.get("release") or tool.get("tag") else BADGE_PENDING_COLOR
+    alt = esc(f"{name}: {version}")
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{total}" height="20" viewBox="0 0 {total} 20" role="img" '
+        f'aria-label="{alt}"><title>{alt}</title>'
+        f'<rect width="{left}" height="20" rx="3" fill="{BADGE_LABEL_COLOR}"/>'
+        f'<rect x="{left}" width="{right}" height="20" rx="3" fill="{color}"/>'
+        f'<rect x="{left}" width="4" height="20" fill="{color}"/>'
+        '<g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">'
+        f'<text x="{left / 2:g}" y="14">{esc(name)}</text>'
+        f'<text x="{left + right / 2:g}" y="14">{esc(version)}</text></g></svg>'
+    )
+
+
+def badge_markdown(tool: dict[str, Any]) -> str:
+    """The README snippet: the badge, linking to the project's page."""
+    return f"[![{tool['name']} release]({HOST}{badge_path(tool)})]({HOST}{tool_path(tool)})"
+
+
+def qr_path(tool: dict[str, Any]) -> str:
+    return f"/qr/{tool['name']}.svg"
+
+
+def qr_svg(tool: dict[str, Any]) -> str:
+    """A QR code of the project page's canonical URL, drawn at build time (qr.py)."""
+    url = HOST + tool_path(tool)
+    return qr.svg(qr.encode(url, "M").modules, f"QR code of {url}")
+
+
+def follow_block(tool: dict[str, Any]) -> str:
+    """Follow (the Atom feed, GitHub's release watch) and the README badge, beside Share; plain HTML, no script."""
+    parts: list[str] = []
+    if tool.get("releases"):
+        parts.append(
+            f'<p>Atom feed of the releases:</p>\n{copy_line(HOST + feed_path(tool))}'
+        )
+    if repo := https(tool.get("repo")):
+        parts.append(
+            f'<p><a href="{esc(repo)}/subscription">Watch releases on GitHub</a>'
+            " (Watch, then Custom, then Releases)</p>"
+        )
+    follow = (
+        f'\n<section class="follow" aria-labelledby="follow-title">\n<h2 id="follow-title">Follow</h2>\n{chr(10).join(parts)}\n</section>'
+        if parts
+        else ""
+    )
+    embed = (
+        '\n<section class="embed" aria-labelledby="embed-title">\n<h2 id="embed-title">Badge for a README</h2>\n'
+        f'<p><img class="badge-preview" src="{esc(badge_path(tool))}" alt="{esc(tool["name"])} release badge" '
+        'height="20"></p>\n'
+        f"{copy_line(badge_markdown(tool))}\n</section>"
+    )
+    return follow + embed
 
 
 def card_details(tool: dict[str, Any]) -> str:
@@ -780,6 +859,16 @@ def share_button(tool: dict[str, Any], text: str, title: str) -> str:
     )
 
 
+def qr_details(tool: dict[str, Any]) -> str:
+    """The QR code of the canonical URL, folded in the details dialog; a served SVG that loads only when opened."""
+    url = HOST + tool_path(tool)
+    return (
+        '<details class="qr"><summary class="button">QR code</summary>\n'
+        f'<img src="{esc(qr_path(tool))}" width="232" height="232" loading="lazy" alt="QR code of {free(url)}">\n'
+        f"<p>Scan to open <code>{free(url)}</code></p>\n</details>"
+    )
+
+
 def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
     """The card's Details and Share buttons and the dialog Details opens; search.js shows the buttons."""
     name = esc(tool["name"])
@@ -821,6 +910,7 @@ def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
 <h4>Latest release</h4>
 {latest}
 <div class="actions">{page}{action_links(tool)}</div>{extra_links(tool)}
+{qr_details(tool)}
 </dialog>"""
     )
 
@@ -880,7 +970,7 @@ def tool_page(tool: dict[str, Any], text: str | None, card: Path) -> Page:
 </div>{lead}
 {badges(tool)}
 <p>{markdown(text)}</p>
-<div class="actions">{action_links(tool)}{share}{card_details(tool)}</div>{extra_links(tool)}{stated}{tag_list(tool)}
+<div class="actions">{action_links(tool)}{share}{card_details(tool)}</div>{follow_block(tool)}{extra_links(tool)}{stated}{tag_list(tool)}
 </article>{release_section(tool)}"""
     feeds = ((feed_path(tool), f"{title} releases"),) if tool.get("releases") else ()
     return Page(
@@ -1476,6 +1566,10 @@ def build(data_file: Path, out: Path, now: datetime | None = None) -> None:
             if svg := tool.get(key):
                 served = served_mark(svg, animated=key == "mark_animated")
                 (out / "logos" / f"{tool['name']}{suffix}.svg").write_text(served, encoding="utf-8")
+    for folder, make in (("badges", badge_svg), ("qr", qr_svg)):
+        (out / folder).mkdir()
+        for tool in tools:
+            (out / folder / f"{tool['name']}.svg").write_text(make(tool), encoding="utf-8")
     for name, feed in feeds(tools, data["generated"]).items():
         (out / name).parent.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(feed, encoding="utf-8")
@@ -1663,6 +1757,15 @@ def check(out: Path) -> list[str]:
     for logo in sorted(out.glob("logos/*.svg")):
         if why := svg_problem(logo.read_text(encoding="utf-8")):
             problems.append(f"{logo.relative_to(out)}: {why}")
+    # The badges and QR codes are drawn by this build, yet pass the same check as a mark from a tool's repo.
+    for drawn in sorted([*out.glob("badges/*.svg"), *out.glob("qr/*.svg")]):
+        if why := svg_problem(drawn.read_text(encoding="utf-8")):
+            problems.append(f"{drawn.relative_to(out)}: {why}")
+    for page in sorted(out.glob("projects/*/index.html")):
+        name = page.parent.name
+        for path in (f"badges/{name}.svg", f"qr/{name}.svg"):
+            if not (out / path).is_file():
+                problems.append(f"{page.relative_to(out)}: {path} is missing")
     required = ("404.html", "robots.txt", "sitemap.xml", "llms.txt", "CNAME", ".well-known/security.txt", *STATIC)
     for name in required:
         if not (out / name).is_file():
