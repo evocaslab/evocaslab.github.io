@@ -522,6 +522,29 @@ kbd {
   border-radius: 6px;
 }
 
+/* Follow and badge blocks of a project page, and the QR code folded in the details dialog. */
+.follow h2,
+.embed h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+}
+
+.badge-preview {
+  vertical-align: middle;
+}
+
+.qr {
+  margin-top: 0.75rem;
+}
+
+.qr img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0;
+  image-rendering: pixelated;
+}
+
 .charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
