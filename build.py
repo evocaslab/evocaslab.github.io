@@ -302,7 +302,7 @@ class Page:
 
 
 # Characters XML 1.0 does not allow, even escaped.
-_NOT_XML = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+_NOT_XML = re.compile(r"[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 FEED_ENTRIES = 50
 ALL_FEED = ("/releases.atom", f"{BRAND} releases")
 
