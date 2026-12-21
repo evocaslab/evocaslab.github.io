@@ -67,7 +67,7 @@ class CardTest(unittest.TestCase):
 
     def test_every_link_with_a_known_kind_has_an_icon_and_its_text(self) -> None:
         page = (Path(self.tmp.name) / "out/projects/example/index.html").read_text(encoding="utf-8")
-        for text in ("Atom feed of these releases", "v1.0.0 on GitHub", "Docs", "Source"):
+        for text in ("Atom feed of these releases", "v1.0.0 on GitHub", "Docs", "Source", "Watch releases on GitHub"):
             found = re.search(rf'<a [^>]*>(<svg class="mdi".*?</svg>)?{re.escape(text)}', page)
             self.assertTrue(found and found.group(1), f"{text} has no icon")
         self.assertEqual(len(re.findall(r'<svg class="mdi"[^>]*aria-hidden="true"', page)), page.count('<svg class="mdi"'))

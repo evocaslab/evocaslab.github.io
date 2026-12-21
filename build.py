@@ -684,7 +684,7 @@ def follow_block(tool: dict[str, Any]) -> str:
         )
     if repo := https(tool.get("repo")):
         parts.append(
-            f'<p><a href="{esc(repo)}/subscription">Watch releases on GitHub</a>'
+            f'<p><a class="icon-link" href="{esc(repo)}/subscription">{mdi("github")}Watch releases on GitHub</a>'
             " (Watch, then Custom, then Releases)</p>"
         )
     follow = (
@@ -1319,7 +1319,7 @@ def release_list(releases: list[dict[str, str]]) -> str:
     return f"""
 <section aria-labelledby="releases">
 <h2 id="releases">Latest releases</h2>
-<p><a href="/releases.atom">Atom feed of all releases</a></p>
+<p><a class="icon-link" href="/releases.atom">{mdi("feed")}Atom feed of all releases</a></p>
 <ul>
 {items}
 </ul>
