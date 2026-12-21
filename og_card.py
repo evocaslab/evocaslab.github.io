@@ -33,7 +33,7 @@ FAVICON = HERE / "static" / "favicon.svg"
 FONTS = [Path("/usr/share/fonts/truetype/dejavu") / f"DejaVuSans{weight}.ttf" for weight in ("", "-Bold")]
 WIDTH = 1000  # the text-safe width
 # Characters XML 1.0 does not allow, even escaped.
-_NOT_XML = re.compile("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]")
+_NOT_XML = re.compile(r"[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
 def xml(text: str) -> str:
