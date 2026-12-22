@@ -525,5 +525,25 @@ class CollectTest(unittest.TestCase):
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
 
+class BadgeNameTest(unittest.TestCase):
+    def test_every_badge_name_contains_its_visible_text(self) -> None:
+        url = "https://pypi.org/project/x/"
+        shown = build.badges(
+            {
+                "repo": "https://github.com/evocaslab/x",
+                "ci": "passing",
+                "stars": 1234,
+                "license": "MIT",
+                "downloads": [{"registry": "PyPI", "count": 1234, "url": url}],
+            }
+        )
+        pairs = re.findall(r'aria-label="([^"]*)"[^>]*><svg.*?</svg><span>([^<]*)</span>', shown)
+        self.assertEqual(len(pairs), 5, shown)
+        for name, text in pairs:
+            self.assertIn(text.lower(), name.lower())
+        self.assertIn('aria-label="unreleased: No release yet"', shown)
+        self.assertIn('aria-label="MIT licence', shown)
+
+
 if __name__ == "__main__":
     unittest.main()
