@@ -237,6 +237,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                     None,
                 ),
                 "kinds": details.kinds(api, base, paths),
+                "features": details.quiet(lambda: details.feature_list(api, base, paths)) or [],
                 "release_url": release_url,
                 "ci": details.quiet(lambda: details.ci_state(api, base, head)) if head else None,
                 "downloads": details.downloads(api, get, base, paths, name),

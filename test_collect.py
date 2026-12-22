@@ -377,6 +377,45 @@ class CollectTest(unittest.TestCase):
         self.assertIsNone(details.install_command(get, git, "too"))
         self.assertIsNone(details.install_command(get, "## Usage\n```\ncargo install mine\n```\n", "tool"))
 
+    def test_features_are_read_from_features_yaml(self) -> None:
+        text = (
+            "schema: 1\nfeatures:\n"
+            "  - id: f.a\n    name: Alpha\n    summary: 'It''s a `thing`.'\n    status: built\n    realised_by: [x]\n"
+            "  - id: f.b\n    name: Beta\n    summary: Half done.\n    status: partial\n"
+            "  - id: f.c\n    name: Gamma\n    summary: Later.\n    status: planned\n"
+            "  - id: f.d\n    name: Hidden\n    status: built\n    public: false\n"
+            "  - id: f.e\n    name: Odd\n    status: wip\n"
+        )
+        found = details.features(text)
+        self.assertEqual([f["name"] for f in found], ["Alpha", "Beta", "Gamma"])
+        self.assertEqual(found[0]["summary"], "It's a `thing`.")
+
+        def api(path: str) -> Any:
+            return {"content": base64.b64encode(text.encode()).decode()} if path.endswith("docs/features.yaml") else None
+
+        self.assertEqual(len(details.feature_list(api, "b", {"docs/features.yaml"})), 3)
+        self.assertEqual(details.feature_list(api, "b", {"README.md"}), [])
+
+    def test_a_tool_page_groups_features_by_status_and_says_nothing_without_them(self) -> None:
+        tool = {"name": "t", "features": []}
+        self.assertEqual(build.feature_section(tool), "")
+        self.assertEqual(build.feature_section({"name": "t"}), "")
+        tool["features"] = [
+            {"name": "Gamma <b>", "summary": "Later.", "status": "planned"},
+            {"name": "Alpha", "summary": "Works.", "status": "built"},
+            {"name": "Beta", "summary": "", "status": "partial"},
+        ]
+        html = build.feature_section(tool)
+        self.assertLess(html.index("<h3>Built</h3>"), html.index("<h3>Partial</h3>"))
+        self.assertLess(html.index("<h3>Partial</h3>"), html.index("<h3>Planned</h3>"))
+        self.assertIn("&lt;b&gt;", html)
+        built = html.split("<h3>Partial</h3>")[0]
+        self.assertIn("Alpha", built)
+        self.assertNotIn("Gamma", built)
+        only = build.feature_section({"name": "t", "features": [tool["features"][1]]})
+        self.assertIn("<h3>Built</h3>", only)
+        self.assertNotIn("Planned", only)
+
     def test_release_note_and_weeks(self) -> None:
         body = "## What's changed\n\n- **New:** a [thing](https://x) (#4)\n"
         self.assertEqual(details.release_note(body, collect._INTERNAL), ("New: a thing", None))
