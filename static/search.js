@@ -72,22 +72,28 @@
   };
   for (const dialog of dialogs) {
     dialog.addEventListener("close", () => {
-      // Closing by Esc or a button leaves the entry the open pushed; go back over it, so Back does not reopen it.
-      if (here() === dialog.id) window.history.back();
+      if (here() !== dialog.id) return;
+      // Go back over the entry the open pushed, so Back does not reopen it. A dialog opened by a link pushed none, and
+      // going back would leave the page: there only the address changes.
+      if (window.history.state?.quickLook === dialog.id) window.history.back();
+      else window.history.replaceState(null, "", window.location.pathname + window.location.search);
     });
   }
-  window.addEventListener("hashchange", sync);
-  window.addEventListener("popstate", sync);
+  const push = (dialog) => window.history.pushState({ quickLook: dialog.id }, "", `#${dialog.id}`);
+  // After the sort below has run: moving a card in the page drops its open dialog out of the modal state, and Esc stops.
+  const later = () => window.setTimeout(sync);
+  window.addEventListener("hashchange", later);
+  window.addEventListener("popstate", later);
   const open = (dialog) => {
     if (dialog.open) return;
-    window.history.pushState(null, "", `#${dialog.id}`);
+    push(dialog);
     dialog.showModal();
   };
   for (const button of document.querySelectorAll("button.quick")) {
     button.addEventListener("click", () => {
       const dialog = document.getElementById(button.getAttribute("commandfor"));
       // The button's own command opens the dialog; the address follows it.
-      if (here() !== dialog.id) window.history.pushState(null, "", `#${dialog.id}`);
+      if (here() !== dialog.id) push(dialog);
     });
   }
   for (const card of document.querySelectorAll(".tool-card:not(.tool-page)")) {
@@ -107,7 +113,7 @@
       }
     });
   }
-  sync();
+  later();
 
   // The share menu's buttons are made here, so their icons are too: build.py's MDI paths (test_collect.py pins them).
   const MENU_ICONS = {
