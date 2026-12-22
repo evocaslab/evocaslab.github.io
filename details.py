@@ -10,7 +10,9 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 import tomllib
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -49,11 +51,23 @@ _PACKAGE = re.compile(r"^(@[a-z0-9~-][a-z0-9._~-]*/)?[A-Za-z0-9~-][A-Za-z0-9._~-
 _FAILED = frozenset({"failure", "timed_out", "startup_failure"})
 
 
+RETRIES, MAX_WAIT = 4, 20  # tries and the longest pause, in seconds, when a registry answers 429
+
+
 def web(url: str) -> Any:
     """GET a package registry's JSON. A generic User-Agent: no person or contact is named."""
     request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "docs-site-build"})
-    with urllib.request.urlopen(request, timeout=20) as answer:
-        return json.load(answer)
+    for attempt in range(RETRIES):
+        try:
+            with urllib.request.urlopen(request, timeout=20) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as error:
+            # A busy statistics service (429) is asked again after its own Retry-After, so a count is not lost to one burst.
+            if error.code != 429 or attempt == RETRIES - 1:
+                raise
+            asked = error.headers.get("Retry-After", "")
+            time.sleep(min(int(asked) if asked.isdigit() else 2 ** (attempt + 1), MAX_WAIT))
+    raise OSError("unreachable")  # pragma: no cover
 
 
 def quiet[T](source: Callable[[], T]) -> T | None:
@@ -438,10 +452,14 @@ def release_groups(body: str, skip: re.Pattern[str]) -> list[dict[str, Any]]:
     return [{"type": g, "items": found[g]} for g in GROUPS if g in found]
 
 
-def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
-    """One sentence or item of a release's notes as plain text, and its pull request: the first feature or fix, else the
-    first line that says something."""
-    other = None
+NOTES_SHOWN = 3  # changes of a release shown under "What's new"
+
+
+def release_notes(body: str, skip: re.Pattern[str], limit: int = NOTES_SHOWN) -> list[tuple[str, str | None]]:
+    """Up to LIMIT sentences or items of a release's notes as plain text, each with its pull request: features and fixes
+    first, then the other lines that say something, each kind in the order of the notes."""
+    features: list[tuple[str, str | None]] = []
+    others: list[tuple[str, str | None]] = []
     for _, item in note_items(body):
         line = plain_item(item)
         if not line or _NOISE.match(line) or _GREETING.search(line) or skip.search(line):
@@ -450,11 +468,14 @@ def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | N
             continue
         pull = _PULL.search(item)
         short = text if len(text) <= 160 else text[:157].rsplit(" ", 1)[0] + "..."
-        note = short, pull.group(0) if pull else None
-        if _FEATURE.match(line):
-            return note
-        other = other or note
-    return other
+        (features if _FEATURE.match(line) else others).append((short, pull.group(0) if pull else None))
+    return (features + others)[:limit]
+
+
+def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
+    """The first of the release's notes: the first feature or fix, else the first line that says something."""
+    found = release_notes(body, skip, 1)
+    return found[0] if found else None
 
 
 DAYS, WEEKS, MONTHS = 30, 12, 12
