@@ -485,9 +485,11 @@ def badge(key: str, text: str, url: str | None, tip: str, ident: str, css: str =
     """One badge style for every status and number: an icon, a few characters and the full sentence as tooltip.
 
     The tooltip (evocaslab/ui's <ui-badge>: hover, focus, tap, Escape closes) is the accessible name too; a badge with
-    nowhere to go is a button, so it can still be focused or tapped to read it."""
+    nowhere to go is a button, so it can still be focused or tapped to read it. The name always contains the visible
+    text (axe label-content-name-mismatch): where the sentence does not, the text leads it."""
     shown = f"{mdi(key)}<span>{esc(text)}</span>"
-    named = f'class="ui-badge" aria-label="{free(tip)}"'
+    spoken = tip if re.search(rf"(?<![\w.,]){re.escape(text)}(?![\w]|[.,]\w)", tip, re.IGNORECASE) else f"{text}: {tip}"
+    named = f'class="ui-badge" aria-label="{free(spoken)}"'
     inner = f'<a {named} href="{esc(url)}">{shown}</a>' if url else f'<button type="button" {named}>{shown}</button>'
     tooltip = f'<span role="tooltip" id="tip-{esc(ident)}-{key}">{free(tip)}</span>'
     item = f"<ui-badge>{inner}{tooltip}</ui-badge>"
