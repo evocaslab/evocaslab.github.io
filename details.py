@@ -133,6 +133,56 @@ def brand_text(api: Api, base: str, paths: set[str]) -> str:
     return (text_of(api, base, path) or "") if path else ""
 
 
+FEATURES_FILE = "docs/features.yaml"
+FEATURE_STATUSES = ("built", "partial", "planned")
+_FEATURE_KEY = re.compile(r"^[ \t]*(?:-[ \t]+)?([a-z_]+):[ \t]*(.*)$")
+
+
+def yaml_scalar(value: str) -> str:
+    value = value.strip()
+    if value[:1] in ('"', "'") and value.endswith(value[:1]) and len(value) > 1:
+        inner = value[1:-1]
+        return re.sub(r"\\(.)", r"\1", inner) if value[0] == '"' else inner.replace("''", "'")
+    return re.sub(r"\s+#.*$", "", value)
+
+
+def features(text: str) -> list[dict[str, str]]:
+    """The public features of a features.yaml: id, name, summary and status (built, partial or planned).
+
+    Reads only the flat list under `features:`; an entry with `public: false`, an unknown status or no name is left out.
+    """
+    items: list[dict[str, str]] = []
+    inside = False
+    for line in text.splitlines():
+        if re.match(r"^features:\s*$", line):
+            inside = True
+            continue
+        if not inside or not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "\t", "-")):
+            break
+        found = _FEATURE_KEY.match(line)
+        if not found:
+            continue
+        key, value = found.groups()
+        if line.lstrip().startswith("- "):
+            items.append({})
+        if items:
+            items[-1][key] = yaml_scalar(value)
+    return [
+        {k: item.get(k, "") for k in ("id", "name", "summary", "status")}
+        for item in items
+        if item.get("name")
+        and item.get("status") in FEATURE_STATUSES
+        and item.get("public", "true").lower() != "false"
+    ]
+
+
+def feature_list(api: Api, base: str, paths: set[str]) -> list[dict[str, str]]:
+    """The repo's features, or an empty list when it keeps no features.yaml (the page then says nothing)."""
+    return features(text_of(api, base, FEATURES_FILE) or "") if FEATURES_FILE in paths else []
+
+
 def words(api: Api, base: str, paths: set[str]) -> dict[str, str | None]:
     """The brand's tagline, mission and vision; None for what the repo does not state."""
     text = brand_text(api, base, paths)
