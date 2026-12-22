@@ -44,8 +44,9 @@ class CollectTest(unittest.TestCase):
             self.assertFalse([p for p in asked if f"/{name}/" in p], name)
 
     def test_change_subjects(self) -> None:
-        self.assertEqual(collect.change_subject("fix: a thing (R-1, B-2)\n\nbody"), "fix: a thing")
-        self.assertEqual(collect.change_subject("feat(x): new (#3)"), "feat(x): new")
+        self.assertEqual(collect.change_subject("fix: a thing (R-1, B-2)\n\nbody"), "A thing")
+        self.assertEqual(collect.change_subject("feat(x): new (#3)"), "New")
+        self.assertEqual(collect.change_subject("perf!: Faster start"), "Faster start")
         self.assertIsNone(collect.change_subject("chore: pin"))
         self.assertIsNone(collect.change_subject("fix: follow the HQ practice"))
         self.assertIsNone(collect.change_subject("Merge branch 'x'"))
@@ -390,6 +391,24 @@ class CollectTest(unittest.TestCase):
         self.assertIsNone(details.release_note(welcome, collect._INTERNAL))
         credited = "- fix: cargo-deny runs again by @a, @b and @dependabot[bot] in [#3](https://github.com/o/r/pull/3)"
         self.assertEqual(details.release_note(credited, collect._INTERNAL), ("Cargo-deny runs again", None))
+
+    def test_up_to_three_notes_features_first(self) -> None:
+        body = "- Tool 0.2.1\n- fix: a\n- feat: b\n- feat: c\n- feat: d\n"
+        shown = [text for text, _ in details.release_notes(body, collect._INTERNAL)]
+        self.assertEqual(shown, ["A", "B", "C"])  # features and fixes before "Tool 0.2.1"
+        self.assertEqual(details.release_notes("- Tool 0.2.1\n", collect._INTERNAL)[0][0], "Tool 0.2.1")
+
+    def test_a_busy_registry_is_asked_again(self) -> None:
+        import io
+        import urllib.error
+        from unittest import mock
+
+        busy = urllib.error.HTTPError("u", 429, "busy", {"Retry-After": "1"}, io.BytesIO(b""))  # type: ignore[arg-type]
+        ok = mock.MagicMock()
+        ok.__enter__.return_value = io.BytesIO(b'{"n": 1}')
+        with mock.patch("urllib.request.urlopen", side_effect=[busy, ok]), mock.patch("time.sleep") as slept:
+            self.assertEqual(details.web("https://x"), {"n": 1})
+        slept.assert_called_once_with(1)
 
     def test_ci_reads_runs_not_jobs(self) -> None:
         def api(runs: list[dict[str, object]]) -> collect.Api:
