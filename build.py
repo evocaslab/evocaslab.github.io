@@ -274,6 +274,11 @@ MDI = {
         "7.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,1"
         "2A10,10 0 0,0 12,2Z"
     ),
+    "feed": (
+        "M6.18,15.64A2.18,2.18 0 0,1 8.36,17.82C8.36,19 7.38,20 6.18,20C5,20 4,19 4,17.82A2.18,2.18 0 0,1 6.18,15."
+        "64M4,4.44A15.56,15.56 0 0,1 19.56,20H16.73A12.73,12.73 0 0,0 4,7.27V4.44M4,10.1A9.9,9.9 0 0,1 13.9,20H11"
+        ".07A7.07,7.07 0 0,0 4,12.93V10.1Z"
+    ),
     "site": (
         "M16.36,14C16.44,13.34 16.5,12.68 16.5,12C16.5,11.32 16.44,10.66 16.36,10H19.74C19.9,10.64 20,11.31 20,12"
         "C20,12.69 19.9,13.36 19.74,14M14.59,19.56C15.19,18.45 15.65,17.25 15.97,16H18.92C17.96,17.65 16.43,18.93"
@@ -679,7 +684,7 @@ def follow_block(tool: dict[str, Any]) -> str:
         )
     if repo := https(tool.get("repo")):
         parts.append(
-            f'<p><a href="{esc(repo)}/subscription">Watch releases on GitHub</a>'
+            f'<p><a class="icon-link" href="{esc(repo)}/subscription">{mdi("github")}Watch releases on GitHub</a>'
             " (Watch, then Custom, then Releases)</p>"
         )
     follow = (
@@ -868,13 +873,25 @@ def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
     """The card's Details and Share buttons and the dialog Details opens; search.js shows the buttons."""
     name = esc(tool["name"])
     release = str(tool.get("release") or tool.get("tag") or "")
-    latest = "<p>No release yet.</p>"
+    repo = https(tool.get("repo"))
+    # An empty block says what is missing and where it would come from, never a bare "No ...".
+    where = f' Releases appear here after the first tag on <a class="icon-link" href="{esc(repo)}/releases">{mdi("github")}GitHub</a>.' if repo else ""
+    latest = f'<p class="empty">No release yet.{where}</p>'
     if release:
         when = str(tool.get("released_at") or "")
         dated = f" ({day(when)})" if when else ""
-        note = f": {markdown(tool.get('release_note'))}" if tool.get("release_note") else ""
-        notes = f' <a href="{esc(tool_path(tool))}#{free(release)}">All notes</a>' if tool.get("releases") else ""
+        note = f": {markdown(tool.get('release_note'))}" if tool.get("release_note") else " (no release note)"
+        notes = (
+            f' <a class="icon-link" href="{esc(tool_path(tool))}#{free(release)}">{mdi("release")}All notes</a>'
+            if tool.get("releases")
+            else ""
+        )
         latest = f"<p><b>{free(release)}</b>{dated}{note}{notes}</p>"
+    stated = "".join(
+        f"\n<h4>{heading}</h4>\n<p>{free(value)}</p>"
+        for key, heading in (("mission", "Mission"), ("vision", "Vision"))
+        if (value := str(tool.get(key) or ""))
+    )
     install = ""
     if command := str(tool.get("install") or ""):
         install = f"\n<h4>Install</h4>\n{install_line(command)}"
@@ -889,7 +906,7 @@ def quick_look(tool: dict[str, Any], text: str, title: str) -> str:
 <h4 id="{name}-details-title">{free(title)}</h4>
 <button type="button" class="button" command="close" commandfor="{name}-details">{mdi("close")}Close</button>
 </div>
-<p>{markdown(text)}</p>{install}
+<p>{markdown(text)}</p>{stated}{install}
 <h4>Latest release</h4>
 {latest}
 <div class="actions">{page}{action_links(tool)}</div>{extra_links(tool)}
@@ -905,9 +922,10 @@ def tool_card(tool: dict[str, Any], order: int = 0, starters: tuple[tuple[str, s
     topics = [str(t) for t in tool.get("tags") or []]
     kinds = [str(k) for k in tool.get("kinds") or []]
     tagline = str(tool.get("tagline") or "")
-    tagline_line = f'\n<p class="tagline">{free(tagline)}</p>' if tagline else ""
     repo_name = f'\n<p class="repo-name"><code>{name}</code></p>' if title != tool["name"] else ""
     text = str(tool.get("text") or tool["description"])
+    # The card stays short: one line here; the full text, mission, vision, install and release are in its details.
+    tagline_line = f'\n<p class="tagline">{free(shortened(summary(tool, text), 140))}</p>'
     searched = " ".join([title, str(tool["name"]), tagline, plain(text), language, *kinds, *topics]).lower()
     starter_items = "".join(label("starter", title_) for _, title_ in starters)
     starter_list = f'\n<ul class="tags" aria-label="Starter pack">{starter_items}</ul>' if starters else ""
@@ -924,8 +942,7 @@ data-stars="{int(tool.get("stars") or 0)}" data-downloads="{downloads}">
 </div>
 </div>{tagline_line}
 {badges(tool)}
-<p>{markdown(text)}</p>
-<div class="actions">{action_links(tool)}{quick_look(tool, text, title)}{card_details(tool)}</div>{extra_links(tool)}{starter_list}{tag_list(tool)}
+<div class="actions">{action_links(tool)}{quick_look(tool, text, title)}</div>{starter_list}{tag_list(tool)}
 </article>"""
 
 
@@ -996,7 +1013,7 @@ def release_section(tool: dict[str, Any]) -> str:
         tag = free(release["tag"])
         url = https(release.get("url"))
         notes = release_notes(release, "h4")
-        link = f' · <a href="{esc(url)}">{tag} on GitHub</a>' if url and notes else ""
+        link = f' · <a class="icon-link" href="{esc(url)}">{mdi("github")}{tag} on GitHub</a>' if url and notes else ""
         if not notes:
             more = f' Release notes come from <a href="{esc(url)}">the GitHub release</a>.' if url else ""
             notes = f'<p class="empty">No notes for this version.{more}</p>'
@@ -1018,7 +1035,7 @@ def release_section(tool: dict[str, Any]) -> str:
         )
     return (
         '\n<section class="releases" aria-labelledby="releases">\n<h2 id="releases">Releases</h2>\n'
-        f'<p><a href="{esc(feed_path(tool))}">Atom feed of these releases</a></p>\n'
+        f'<p><a class="icon-link" href="{esc(feed_path(tool))}">{mdi("feed")}Atom feed of these releases</a></p>\n'
         f"{chr(10).join(versions)}\n</section>"
     )
 
@@ -1302,7 +1319,7 @@ def release_list(releases: list[dict[str, str]]) -> str:
     return f"""
 <section aria-labelledby="releases">
 <h2 id="releases">Latest releases</h2>
-<p><a href="/releases.atom">Atom feed of all releases</a></p>
+<p><a class="icon-link" href="/releases.atom">{mdi("feed")}Atom feed of all releases</a></p>
 <ul>
 {items}
 </ul>

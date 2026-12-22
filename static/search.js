@@ -60,6 +60,61 @@
     button.hidden = false;
   }
 
+  // A card opens its details by a click or Enter anywhere but on a link or button. The open dialog has a stable address,
+  // #<project>-details: Esc and Close take it off, Back closes it, and a link to it opens it.
+  const dialogs = [...document.querySelectorAll("dialog.quick-look")];
+  const here = () => window.location.hash.slice(1);
+  const sync = () => {
+    for (const dialog of dialogs) {
+      if (dialog.id === here() && !dialog.open) dialog.showModal();
+      else if (dialog.id !== here() && dialog.open) dialog.close();
+    }
+  };
+  for (const dialog of dialogs) {
+    dialog.addEventListener("close", () => {
+      if (here() !== dialog.id) return;
+      // Go back over the entry the open pushed, so Back does not reopen it. A dialog opened by a link pushed none, and
+      // going back would leave the page: there only the address changes.
+      if (window.history.state?.quickLook === dialog.id) window.history.back();
+      else window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    });
+  }
+  const push = (dialog) => window.history.pushState({ quickLook: dialog.id }, "", `#${dialog.id}`);
+  // After the sort below has run: moving a card in the page drops its open dialog out of the modal state, and Esc stops.
+  const later = () => window.setTimeout(sync);
+  window.addEventListener("hashchange", later);
+  window.addEventListener("popstate", later);
+  const open = (dialog) => {
+    if (dialog.open) return;
+    push(dialog);
+    dialog.showModal();
+  };
+  for (const button of document.querySelectorAll("button.quick")) {
+    button.addEventListener("click", () => {
+      const dialog = document.getElementById(button.getAttribute("commandfor"));
+      // The button's own command opens the dialog; the address follows it.
+      if (here() !== dialog.id) push(dialog);
+    });
+  }
+  for (const card of document.querySelectorAll(".tool-card:not(.tool-page)")) {
+    const dialog = card.querySelector("dialog.quick-look");
+    if (!dialog) continue;
+    card.tabIndex = 0;
+    card.classList.add("openable");
+    card.addEventListener("click", (event) => {
+      if (event.target instanceof Element && !event.target.closest("a, button, dialog, summary, input, ui-badge, ui-copy")) {
+        open(dialog);
+      }
+    });
+    card.addEventListener("keydown", (event) => {
+      if (event.target === card && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        open(dialog);
+      }
+    });
+  }
+  later();
+
   // The share menu's buttons are made here, so their icons are too: build.py's MDI paths (test_collect.py pins them).
   const MENU_ICONS = {
     "Copy link":
