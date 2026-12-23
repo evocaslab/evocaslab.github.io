@@ -7,6 +7,11 @@ q-check:
     python3 build.py --data testdata/data.json --out _site
     if command -v lychee >/dev/null; then lychee --offline --no-progress --root-dir "$PWD/_site" '_site/**/*.html'; else echo "lychee not installed: the link check runs in pages.yml"; fi
 
+# Open and close the card details in a real browser (uvx playwright install chromium once); not in the gate
+[group('quality')]
+q-e2e:
+    uv run --script e2e_cards.py
+
 # Draw the site card a shared link shows (static/og-card.png); run after the mark or its words change
 [group('dev')]
 dev-og-card:

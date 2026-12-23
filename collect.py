@@ -109,7 +109,11 @@ def change_subject(message: str) -> str | None:
         return None
     while (shorter := _REFS.sub("", subject)) != subject:
         subject = shorter
-    return None if _INTERNAL.search(subject) else subject
+    if _INTERNAL.search(subject):
+        return None
+    # The type prefix ("feat(x): ") is for people who read commits; a reader of the site gets a plain sentence.
+    sentence = _CHANGE.sub("", subject, count=1).strip()
+    return sentence[:1].upper() + sentence[1:] if sentence else None
 
 
 def highest_version(tags: list[dict[str, Any]]) -> str | None:
@@ -213,8 +217,8 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
 
         brand = api(f"{base}/contents/docs/brand.md")
         readme = (details.text_of(api, base, "README.md") if "README.md" in paths else None) or ""
-        noted = details.release_note(published[0].get("body") or "", _INTERNAL) if published else None
-        note, pull = noted or (None, None)
+        listed = details.release_notes(published[0].get("body") or "", _INTERNAL) if published else []
+        note, pull = listed[0] if listed else (None, None)
         head = recent[0]["sha"] if recent else None
         mark, mark_animated = details.mark(api, base, paths)
         licence = (repo.get("license") or {}).get("spdx_id")
@@ -233,6 +237,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                     None,
                 ),
                 "kinds": details.kinds(api, base, paths),
+                "features": details.quiet(lambda: details.feature_list(api, base, paths)) or [],
                 "release_url": release_url,
                 "ci": details.quiet(lambda: details.ci_state(api, base, head)) if head else None,
                 "downloads": details.downloads(api, get, base, paths, name),
@@ -244,6 +249,7 @@ def collect(api: Api, probe: Probe, now: datetime, get: details.Web = lambda _ur
                 "released_at": published[0]["published_at"] if published else None,
                 "release_note": note,
                 "release_pr": pull,
+                "release_changes": [{"text": t, "pull": p} for t, p in listed],
                 "releases": [
                     {
                         "tag": r["tag_name"],

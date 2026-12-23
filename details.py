@@ -10,7 +10,9 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 import tomllib
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -49,11 +51,23 @@ _PACKAGE = re.compile(r"^(@[a-z0-9~-][a-z0-9._~-]*/)?[A-Za-z0-9~-][A-Za-z0-9._~-
 _FAILED = frozenset({"failure", "timed_out", "startup_failure"})
 
 
+RETRIES, MAX_WAIT = 4, 20  # tries and the longest pause, in seconds, when a registry answers 429
+
+
 def web(url: str) -> Any:
     """GET a package registry's JSON. A generic User-Agent: no person or contact is named."""
     request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "docs-site-build"})
-    with urllib.request.urlopen(request, timeout=20) as answer:
-        return json.load(answer)
+    for attempt in range(RETRIES):
+        try:
+            with urllib.request.urlopen(request, timeout=20) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as error:
+            # A busy statistics service (429) is asked again after its own Retry-After, so a count is not lost to one burst.
+            if error.code != 429 or attempt == RETRIES - 1:
+                raise
+            asked = error.headers.get("Retry-After", "")
+            time.sleep(min(int(asked) if asked.isdigit() else 2 ** (attempt + 1), MAX_WAIT))
+    raise OSError("unreachable")  # pragma: no cover
 
 
 def quiet[T](source: Callable[[], T]) -> T | None:
@@ -117,6 +131,56 @@ def folded(rest: str) -> str:
 def brand_text(api: Api, base: str, paths: set[str]) -> str:
     path = next((p for p in BRAND_FILES if p in paths), None)
     return (text_of(api, base, path) or "") if path else ""
+
+
+FEATURES_FILE = "docs/features.yaml"
+FEATURE_STATUSES = ("built", "partial", "planned")
+_FEATURE_KEY = re.compile(r"^[ \t]*(?:-[ \t]+)?([a-z_]+):[ \t]*(.*)$")
+
+
+def yaml_scalar(value: str) -> str:
+    value = value.strip()
+    if value[:1] in ('"', "'") and value.endswith(value[:1]) and len(value) > 1:
+        inner = value[1:-1]
+        return re.sub(r"\\(.)", r"\1", inner) if value[0] == '"' else inner.replace("''", "'")
+    return re.sub(r"\s+#.*$", "", value)
+
+
+def features(text: str) -> list[dict[str, str]]:
+    """The public features of a features.yaml: id, name, summary and status (built, partial or planned).
+
+    Reads only the flat list under `features:`; an entry with `public: false`, an unknown status or no name is left out.
+    """
+    items: list[dict[str, str]] = []
+    inside = False
+    for line in text.splitlines():
+        if re.match(r"^features:\s*$", line):
+            inside = True
+            continue
+        if not inside or not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "\t", "-")):
+            break
+        found = _FEATURE_KEY.match(line)
+        if not found:
+            continue
+        key, value = found.groups()
+        if line.lstrip().startswith("- "):
+            items.append({})
+        if items:
+            items[-1][key] = yaml_scalar(value)
+    return [
+        {k: item.get(k, "") for k in ("id", "name", "summary", "status")}
+        for item in items
+        if item.get("name")
+        and item.get("status") in FEATURE_STATUSES
+        and item.get("public", "true").lower() != "false"
+    ]
+
+
+def feature_list(api: Api, base: str, paths: set[str]) -> list[dict[str, str]]:
+    """The repo's features, or an empty list when it keeps no features.yaml (the page then says nothing)."""
+    return features(text_of(api, base, FEATURES_FILE) or "") if FEATURES_FILE in paths else []
 
 
 def words(api: Api, base: str, paths: set[str]) -> dict[str, str | None]:
@@ -438,10 +502,14 @@ def release_groups(body: str, skip: re.Pattern[str]) -> list[dict[str, Any]]:
     return [{"type": g, "items": found[g]} for g in GROUPS if g in found]
 
 
-def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
-    """One sentence or item of a release's notes as plain text, and its pull request: the first feature or fix, else the
-    first line that says something."""
-    other = None
+NOTES_SHOWN = 3  # changes of a release shown under "What's new"
+
+
+def release_notes(body: str, skip: re.Pattern[str], limit: int = NOTES_SHOWN) -> list[tuple[str, str | None]]:
+    """Up to LIMIT sentences or items of a release's notes as plain text, each with its pull request: features and fixes
+    first, then the other lines that say something, each kind in the order of the notes."""
+    features: list[tuple[str, str | None]] = []
+    others: list[tuple[str, str | None]] = []
     for _, item in note_items(body):
         line = plain_item(item)
         if not line or _NOISE.match(line) or _GREETING.search(line) or skip.search(line):
@@ -450,11 +518,14 @@ def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | N
             continue
         pull = _PULL.search(item)
         short = text if len(text) <= 160 else text[:157].rsplit(" ", 1)[0] + "..."
-        note = short, pull.group(0) if pull else None
-        if _FEATURE.match(line):
-            return note
-        other = other or note
-    return other
+        (features if _FEATURE.match(line) else others).append((short, pull.group(0) if pull else None))
+    return (features + others)[:limit]
+
+
+def release_note(body: str, skip: re.Pattern[str]) -> tuple[str, str | None] | None:
+    """The first of the release's notes: the first feature or fix, else the first line that says something."""
+    found = release_notes(body, skip, 1)
+    return found[0] if found else None
 
 
 DAYS, WEEKS, MONTHS = 30, 12, 12
