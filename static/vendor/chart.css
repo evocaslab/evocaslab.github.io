@@ -1,6 +1,23 @@
 /* <ui-chart> (static/chart.js): the server-drawn figure, then the same figure with buttons, tooltip and readout. The
    look matches UiChart (src/chart/chart.css, chartFrame.css); series colours are the --ui-chart-1 ... 8 tokens with
    fallbacks inside the SVG, everything else follows currentColor. */
+/* Series colours for colours: "class" (no inline style, so a strict CSP needs no style-src-attr): the same tokens and fallbacks as core.ts. */
+.ui-chart-fill-1 { fill: var(--ui-chart-1, #0072b2); }
+.ui-chart-fill-2 { fill: var(--ui-chart-2, #c44e00); }
+.ui-chart-fill-3 { fill: var(--ui-chart-3, #00875f); }
+.ui-chart-fill-4 { fill: var(--ui-chart-4, #b5499c); }
+.ui-chart-fill-5 { fill: var(--ui-chart-5, #6f55c0); }
+.ui-chart-fill-6 { fill: var(--ui-chart-6, #8a6d00); }
+.ui-chart-fill-7 { fill: var(--ui-chart-7, #1b7f9c); }
+.ui-chart-fill-8 { fill: var(--ui-chart-8, #a33a3a); }
+.ui-chart-stroke-1 { stroke: var(--ui-chart-1, #0072b2); }
+.ui-chart-stroke-2 { stroke: var(--ui-chart-2, #c44e00); }
+.ui-chart-stroke-3 { stroke: var(--ui-chart-3, #00875f); }
+.ui-chart-stroke-4 { stroke: var(--ui-chart-4, #b5499c); }
+.ui-chart-stroke-5 { stroke: var(--ui-chart-5, #6f55c0); }
+.ui-chart-stroke-6 { stroke: var(--ui-chart-6, #8a6d00); }
+.ui-chart-stroke-7 { stroke: var(--ui-chart-7, #1b7f9c); }
+.ui-chart-stroke-8 { stroke: var(--ui-chart-8, #a33a3a); }
 ui-chart { display: block; min-width: 0; }
 ui-chart figure { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; margin: 0; }
 ui-chart figcaption { font-weight: 600; overflow-wrap: anywhere; }
