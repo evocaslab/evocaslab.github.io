@@ -13,7 +13,7 @@ tools = ["tgferry", "machine-stress", "brandforge", "folio", "atlas", "uv_upgrad
 [[group]]
 id = "checkers"
 title = "Checkers"
-tools = ["public-ready", "tierline", "dossier", "needs", "pre-commit-just", "svgward", "ommascore"]
+tools = ["public-ready", "tierline", "dossier", "needs", "docker-checks", "pre-commit-just", "svgward", "ommascore"]
 
 [[group]]
 id = "libraries"
@@ -31,6 +31,14 @@ id = "evocaslab"
 title = "For an EvoCASLab-based app"
 tools = ["anchor", "keel", "auth", "ui", "brandforge"]
 
+# "What do you want to check?" at the top: one plain question per tool, linked to its card, in this order.
+[ask]
+needs = "Does this machine have what the repo needs?"
+tierline = "Do the repo's commit, landing and nightly checks really run?"
+dossier = "Are the documents that explain the repo there, and do they still match it?"
+public-ready = "Can this repo go public?"
+docker-checks = "Do the Dockerfiles and Compose files follow the rules?"
+
 # Card texts that read better than the one-line GitHub description: `code`, **bold** and *italic* only. A tool that is
 # not listed shows its GitHub description.
 [text]
@@ -38,6 +46,7 @@ anchor = "Rust basics for **Postgres** with `sqlx`: pool, URL handling, migratio
 atlas = "**Architecture checked against the code**: a YAML model of elements and relations, validated and exported to diagrams."
 auth = "Rust authentication building blocks: **Argon2id** hashing, TOTP, WebAuthn, second-factor policy and rate limits."
 brandforge = "**Brand assets as code**: builds logos, favicons and lockups from one brand file and checks them for leaks."
+docker-checks = "Checks **Dockerfiles and Compose files**, and never skips a missing tool silently."
 dossier = "Checks a repo's dossier by kind: purpose, reasoning, design, contract, trust, help and agent files. *No LLM.*"
 folio = "Document engine: composes **one self-contained HTML page** (overview, brand book, handbook) from specs and fragments."
 keel = "Rust service basics: clock, graceful shutdown, `tracing` setup, error body and health routes."

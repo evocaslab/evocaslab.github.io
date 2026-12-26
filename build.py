@@ -1199,6 +1199,22 @@ def starter_packs(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
     )
 
 
+def questions(tools: list[dict[str, Any]], layout_: dict[str, Any]) -> str:
+    """What a visitor may want to check, each question with the tool that answers it."""
+    known = {t["name"]: str(t.get("title") or t["name"]) for t in tools}
+    rows = [
+        f'<li>{free(question)} <a href="#{esc(name)}">{free(known[name])}</a></li>'
+        for name, question in layout_.get("ask", {}).items()
+        if name in known
+    ]
+    if not rows:
+        return ""
+    return (
+        '\n<section class="starter" aria-labelledby="ask">\n<h2 id="ask">What do you want to check?</h2>\n'
+        f'<ul>\n{chr(10).join(rows)}\n</ul>\n</section>'
+    )
+
+
 def counters(tools: list[dict[str, Any]], activity: dict[str, Any] | None) -> str:
     numbers = [(len(tools), "projects", None)]
     if activity:
@@ -1394,7 +1410,7 @@ def index_page(data: dict[str, Any], layout_: dict[str, Any]) -> Page:
 <p class="empty">Updated {updated} from public GitHub data and rebuilt every two hours, so a new public repository
 appears here within about two hours.
 See <a href="#releases">latest releases</a> and <a href="#changes">recent changes</a>.</p>
-{counters(tools, data.get("activity"))}{starter_packs(tools, layout_)}
+{counters(tools, data.get("activity"))}{starter_packs(tools, layout_)}{questions(tools, layout_)}
 {finder(tools, layout_)}
 <div id="tools">
 {tool_sections(tools, layout_)}
