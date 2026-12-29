@@ -63,7 +63,8 @@ refreshes every two hours so anyone can browse everything from a single starting
   (value on hover, focus and tap, arrow keys; a click on a bar lists that period's releases). The period switch is CSS
   only; without script the data table shows. The front page's CSP allows `style` attributes for the drawn SVG.
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
-  "Other". `[text]` can replace a tool's GitHub description on its card.
+  "Other". `[text]` can replace a tool's GitHub description on its card. `[ask]` holds the questions of "What do you
+  want to check?", each linked to the tool that answers it.
 - Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
   (Docs or README, Source, Install), and marks that replay on click or mouse hover unless motion is reduced.
 - `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile

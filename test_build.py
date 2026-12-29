@@ -87,5 +87,39 @@ class CardTest(unittest.TestCase):
             self.assertNotIn(shifting, hover.group(1))
 
 
+class AskTest(unittest.TestCase):
+    """`[ask]` of site.toml: one question per tool, linked to its card."""
+
+    tools = [{"name": "docker-checks", "title": "Docker checks"}, {"name": "other", "title": "other"}]
+
+    def test_the_real_layout_groups_and_asks_for_docker_checks(self) -> None:
+        layout = build.load_layout(HERE / "site.toml")
+        groups = {key: [t["name"] for t in members] for key, _, members in build.sections(self.tools, layout)}
+        self.assertEqual(groups, {"checkers": ["docker-checks"], "other": ["other"]})
+        self.assertIn("docker-checks", layout["ask"])
+
+    def test_a_question_links_to_the_card_and_a_name_that_is_no_public_tool_is_left_out(self) -> None:
+        page = build.questions(self.tools, {"ask": {"docker-checks": "Is it safe?", "gone": "Is it here?"}})
+        self.assertIn('Is it safe? <a href="#docker-checks">Docker checks</a>', page)
+        self.assertNotIn("gone", page)
+        self.assertNotIn("Is it here?", page)
+
+    def test_without_a_question_there_is_no_section(self) -> None:
+        for layout in ({}, {"ask": {}}, {"ask": {"gone": "Is it here?"}}):
+            self.assertEqual(build.questions(self.tools, layout), "")
+
+    def test_a_question_is_escaped(self) -> None:
+        page = build.questions(self.tools, {"ask": {"other": '<img src=x onerror="y">'}})
+        self.assertNotIn("<img", page)
+        self.assertIn("&lt;img src&#61;x", page)
+
+    def test_the_front_page_shows_the_questions(self) -> None:
+        data = json.loads((HERE / "testdata/data.json").read_text(encoding="utf-8"))
+        for tool in data["tools"]:
+            tool["kinds"] = []
+        page = build.index_page(data, {"ask": {"example": "Does it work?"}})
+        self.assertIn('Does it work? <a href="#example">', page.body)
+
+
 if __name__ == "__main__":
     unittest.main()
