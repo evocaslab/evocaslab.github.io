@@ -27,6 +27,7 @@ MANIFEST_LIMIT = 15
 MARKS = (
     "brand/logo-mark.svg",
     "brand/masters/mark.svg",
+    "brand/generated/mark.svg",
     "branding/mark.svg",
     "brand/masters/small-mark.svg",
     "brand/favicon.svg",
