@@ -46,6 +46,8 @@ jobs:
         with:
           args: --offline --no-progress --root-dir ${{ github.workspace }}/_site '_site/**/*.html'
           fail: true
+      - name: Hooks
+        run: uvx prek@0.6.1 run --all-files --show-diff-on-failure
       - if: github.event_name != 'pull_request'
         name: Collect public GitHub data
         run: python3 collect.py --out data.json
@@ -62,6 +64,18 @@ jobs:
           path: _site
           # .well-known/security.txt is a dot-folder; the action drops hidden files unless told otherwise.
           include-hidden-files: true
+
+  # The one check a branch rule requires: it reports red when the build job did not succeed.
+  gate:
+    if: always()
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULT: ${{ needs.build.result }}
+        run: test "$RESULT" = success
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
