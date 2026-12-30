@@ -32,6 +32,6 @@ jobs:
           python3 -B -m unittest -q
           python3 build.py --data testdata/data.json --out _site
       - name: Hooks
-        run: uvx prek@0.5.10 run --all-files --show-diff-on-failure
+        run: uvx prek@0.6.1 run --all-files --show-diff-on-failure
       - name: Scan the whole history for secrets
-        run: uvx prek@0.5.10 run gitleaks-history --hook-stage manual --all-files
+        run: uvx prek@0.6.1 run gitleaks-history --hook-stage manual --all-files

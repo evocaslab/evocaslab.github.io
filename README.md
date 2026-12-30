@@ -6,6 +6,15 @@ links, a Details dialog and a Share button that sends the project's page), each 
 site at `https://docs.evocaslab.com/<name>/`. A project's page is `/projects/<name>/` (releases at `#releases`); the
 former `/tools/<name>/` redirects there and its `releases.atom` is still served.
 
+## In plain words
+
+Think of this site (`docs.evocaslab.com`) as the front-lobby directory board for EvoCASLab's public
+software. Just as a building directory lists every office on one board with a short description and
+directions to the right floor, this website gathers every public EvoCASLab project into one place.
+Each project gets a clear card showing what it does, its latest release notes, and direct links to
+its documentation and source code. Whenever a new public project is added or updated, the directory
+refreshes every two hours so anyone can browse everything from a single starting page.
+
 ## Layout
 
 - `collect.py`: writes `data.json` from public GitHub data: every public, not archived repo of the organisation (except
@@ -33,12 +42,19 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   python3 -m http.server -d _site 8000
   ```
 
+- `qr.py`: a small QR encoder (byte mode, error correction L or M, versions 1 to 10, standard library only) that draws
+  an SVG. The build writes `qr/<name>.svg` (the canonical URL of a project's page, shown in the Details dialog) and
+  `badges/<name>.svg` (name and latest version in the brand colour, offered as a README Markdown snippet). A project
+  page has a Follow block beside Share: the Atom feed URL with a copy button and GitHub's release watch. All of it is
+  plain HTML and SVG, so it works without script; both folders pass the same SVG check as a tool's mark.
+  `test_qr.py` checks the symbol against reference matrices made offline with segno; `test_follow.py` the block.
 - `og_card.py`: draws the link preview cards (1200x630): one per project at build time (`og/<name>.png`, its mark,
   name and tagline), and the site card of the other pages, `static/og-card.png` (`just dev-og-card`; commit the
   result). The check asks every indexable page for its Open Graph and X card tags and a description of 100 to 200
   characters, and each project for a card of its own.
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
-- `justfile`: `just q-check`, the gate before a change lands (tests and a build from the test data, no network).
+- `justfile`: `just q-check`, the gate before a change lands (tests, a build from the test data, and an offline lychee check of every internal link when `lychee` is installed; no network). The link
+  check always runs in `pages.yml`, on every push and pull request.
 - `static/search.js`: the Details and Share buttons (the system's share sheet, else a menu that copies the link,
   Markdown or the install command), the release links, search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,
   state in `?q=&starter=&kind=&lang=&tag=&sort=`), and the count of releases a clicked chart bar keeps. The topic
@@ -47,7 +63,8 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   (value on hover, focus and tap, arrow keys; a click on a bar lists that period's releases). The period switch is CSS
   only; without script the data table shows. The front page's CSP allows `style` attributes for the drawn SVG.
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
-  "Other". `[text]` can replace a tool's GitHub description on its card.
+  "Other". `[text]` can replace a tool's GitHub description on its card. `[ask]` holds the questions of "What do you
+  want to check?", each linked to the tool that answers it.
 - Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
   (Docs or README, Source, Install), and marks that replay on click or mouse hover unless motion is reduced.
 - `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile

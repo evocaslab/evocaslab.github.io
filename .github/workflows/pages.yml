@@ -39,6 +39,15 @@ jobs:
         run: |
           python3 -B -m unittest -q
           python3 build.py --data testdata/data.json --out _site
+      # Every internal link and anchor of the built pages resolves (B-261205-docs-site-improvements); external links are
+      # not fetched here (a third-party outage must not block a deploy).
+      - name: Link check (lychee, offline)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress --root-dir ${{ github.workspace }}/_site '_site/**/*.html'
+          fail: true
+      - name: Hooks
+        run: uvx prek@0.6.1 run --all-files --show-diff-on-failure
       - if: github.event_name != 'pull_request'
         name: Collect public GitHub data
         run: python3 collect.py --out data.json
@@ -50,11 +59,23 @@ jobs:
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
           # .well-known/security.txt is a dot-folder; the action drops hidden files unless told otherwise.
           include-hidden-files: true
+
+  # The one check a branch rule requires: it reports red when the build job did not succeed.
+  gate:
+    if: always()
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULT: ${{ needs.build.result }}
+        run: test "$RESULT" = success
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
