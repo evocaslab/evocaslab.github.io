@@ -44,8 +44,9 @@ class CollectTest(unittest.TestCase):
             self.assertFalse([p for p in asked if f"/{name}/" in p], name)
 
     def test_change_subjects(self) -> None:
-        self.assertEqual(collect.change_subject("fix: a thing (R-1, B-2)\n\nbody"), "fix: a thing")
-        self.assertEqual(collect.change_subject("feat(x): new (#3)"), "feat(x): new")
+        self.assertEqual(collect.change_subject("fix: a thing (R-1, B-2)\n\nbody"), "A thing")
+        self.assertEqual(collect.change_subject("feat(x): new (#3)"), "New")
+        self.assertEqual(collect.change_subject("perf!: Faster start"), "Faster start")
         self.assertIsNone(collect.change_subject("chore: pin"))
         self.assertIsNone(collect.change_subject("fix: follow the HQ practice"))
         self.assertIsNone(collect.change_subject("Merge branch 'x'"))
@@ -376,6 +377,45 @@ class CollectTest(unittest.TestCase):
         self.assertIsNone(details.install_command(get, git, "too"))
         self.assertIsNone(details.install_command(get, "## Usage\n```\ncargo install mine\n```\n", "tool"))
 
+    def test_features_are_read_from_features_yaml(self) -> None:
+        text = (
+            "schema: 1\nfeatures:\n"
+            "  - id: f.a\n    name: Alpha\n    summary: 'It''s a `thing`.'\n    status: built\n    realised_by: [x]\n"
+            "  - id: f.b\n    name: Beta\n    summary: Half done.\n    status: partial\n"
+            "  - id: f.c\n    name: Gamma\n    summary: Later.\n    status: planned\n"
+            "  - id: f.d\n    name: Hidden\n    status: built\n    public: false\n"
+            "  - id: f.e\n    name: Odd\n    status: wip\n"
+        )
+        found = details.features(text)
+        self.assertEqual([f["name"] for f in found], ["Alpha", "Beta", "Gamma"])
+        self.assertEqual(found[0]["summary"], "It's a `thing`.")
+
+        def api(path: str) -> Any:
+            return {"content": base64.b64encode(text.encode()).decode()} if path.endswith("docs/features.yaml") else None
+
+        self.assertEqual(len(details.feature_list(api, "b", {"docs/features.yaml"})), 3)
+        self.assertEqual(details.feature_list(api, "b", {"README.md"}), [])
+
+    def test_a_tool_page_groups_features_by_status_and_says_nothing_without_them(self) -> None:
+        tool = {"name": "t", "features": []}
+        self.assertEqual(build.feature_section(tool), "")
+        self.assertEqual(build.feature_section({"name": "t"}), "")
+        tool["features"] = [
+            {"name": "Gamma <b>", "summary": "Later.", "status": "planned"},
+            {"name": "Alpha", "summary": "Works.", "status": "built"},
+            {"name": "Beta", "summary": "", "status": "partial"},
+        ]
+        html = build.feature_section(tool)
+        self.assertLess(html.index("<h3>Built</h3>"), html.index("<h3>Partial</h3>"))
+        self.assertLess(html.index("<h3>Partial</h3>"), html.index("<h3>Planned</h3>"))
+        self.assertIn("&lt;b&gt;", html)
+        built = html.split("<h3>Partial</h3>")[0]
+        self.assertIn("Alpha", built)
+        self.assertNotIn("Gamma", built)
+        only = build.feature_section({"name": "t", "features": [tool["features"][1]]})
+        self.assertIn("<h3>Built</h3>", only)
+        self.assertNotIn("Planned", only)
+
     def test_release_note_and_weeks(self) -> None:
         body = "## What's changed\n\n- **New:** a [thing](https://x) (#4)\n"
         self.assertEqual(details.release_note(body, collect._INTERNAL), ("New: a thing", None))
@@ -390,6 +430,24 @@ class CollectTest(unittest.TestCase):
         self.assertIsNone(details.release_note(welcome, collect._INTERNAL))
         credited = "- fix: cargo-deny runs again by @a, @b and @dependabot[bot] in [#3](https://github.com/o/r/pull/3)"
         self.assertEqual(details.release_note(credited, collect._INTERNAL), ("Cargo-deny runs again", None))
+
+    def test_up_to_three_notes_features_first(self) -> None:
+        body = "- Tool 0.2.1\n- fix: a\n- feat: b\n- feat: c\n- feat: d\n"
+        shown = [text for text, _ in details.release_notes(body, collect._INTERNAL)]
+        self.assertEqual(shown, ["A", "B", "C"])  # features and fixes before "Tool 0.2.1"
+        self.assertEqual(details.release_notes("- Tool 0.2.1\n", collect._INTERNAL)[0][0], "Tool 0.2.1")
+
+    def test_a_busy_registry_is_asked_again(self) -> None:
+        import io
+        import urllib.error
+        from unittest import mock
+
+        busy = urllib.error.HTTPError("u", 429, "busy", {"Retry-After": "1"}, io.BytesIO(b""))  # type: ignore[arg-type]
+        ok = mock.MagicMock()
+        ok.__enter__.return_value = io.BytesIO(b'{"n": 1}')
+        with mock.patch("urllib.request.urlopen", side_effect=[busy, ok]), mock.patch("time.sleep") as slept:
+            self.assertEqual(details.web("https://x"), {"n": 1})
+        slept.assert_called_once_with(1)
 
     def test_ci_reads_runs_not_jobs(self) -> None:
         def api(runs: list[dict[str, object]]) -> collect.Api:
@@ -451,20 +509,40 @@ class CollectTest(unittest.TestCase):
         self.assertNotIn("v0", shown)
 
     def test_the_vendored_ui_files_are_the_tagged_ones(self) -> None:
-        # src/static/manifest.json of evocaslab/ui v0.69.1
+        # src/static/manifest.json of evocaslab/ui v0.81.0
         for name, digest in (
-            ("ui.js", "8e82577f5f6f987e9917cbd6d05e8a0ede3b9f8e3c96dcc728af96e10427318e"),
+            ("ui.js", "4763e6f3bc65078a698e8b684b1a664ba4afdec7ff4adda4a0ca312771e9bc26"),
             ("ui.css", "e64132243a6d9046b9aff8e5cfcd8b134f0aa7e5ad4b8eace5997cf3f595cb53"),
-            ("tokens.css", "66169d9d16c65198d3533c0d1de98643fa9a8a990c16b8aeaf58bf192fcdcb08"),  # gitleaks:allow (sha256 of a public file, not a key)
+            ("tokens.css", "fec8d0af4aa9b0e1c79cc3d11f46a7770eb692199b8d544c125dac12f5ae5b4f"),  # gitleaks:allow (sha256 of a public file, not a key)
             ("parts.js", "7d574f22a6357df019079312200024dc06273d211e178122ce41214e5dc8b435"),
-            ("parts.css", "e687e24203dde65df49b1695deada159e509d053a082473e42aae78a7aa7be6c"),
-            ("chart.js", "08aa3507d241f178dd4be73386dc66f1e69e8f945b868b1af8f3830fa1ae3682"),
-            ("chart.css", "6a95a006e4ba290c39ff39560e908359b0869be2dcf0ac56d2cb33eb878a3312"),
+            ("parts.css", "0811670fc365254ba47283bb94d164e3ecf6c4bfd84706d8f0fe10343e4576a7"),
+            ("chart.js", "89f20b46f15e8136725354ea34be4257817904b15123f0e99d6327f9f3a6cd51"),
+            ("chart.css", "2fb0edeae7adb5705da4e39a0e4c330bf04e0251cab97d0587ac3707cd42522e"),
             # The copy of src/static/layout.css at the commit its header names, header included.
             ("layout.css", "1ee3c3b53764fae936528d02262089c246f4e9a3e3e97da9085f0c03ec3e9487"),
         ):
             data = (Path(__file__).parent / "static" / "vendor" / name).read_bytes()
             self.assertEqual(sha256(data).hexdigest(), digest, name)
+
+
+class BadgeNameTest(unittest.TestCase):
+    def test_every_badge_name_contains_its_visible_text(self) -> None:
+        url = "https://pypi.org/project/x/"
+        shown = build.badges(
+            {
+                "repo": "https://github.com/evocaslab/x",
+                "ci": "passing",
+                "stars": 1234,
+                "license": "MIT",
+                "downloads": [{"registry": "PyPI", "count": 1234, "url": url}],
+            }
+        )
+        pairs = re.findall(r'aria-label="([^"]*)"[^>]*><svg.*?</svg><span>([^<]*)</span>', shown)
+        self.assertEqual(len(pairs), 5, shown)
+        for name, text in pairs:
+            self.assertIn(text.lower(), name.lower())
+        self.assertIn('aria-label="unreleased: No release yet"', shown)
+        self.assertIn('aria-label="MIT licence', shown)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 1rem;
-  border: 1px solid color-mix(in srgb, var(--ui-border-strong, GrayText) 55%, transparent);
+  border: 1px solid var(--ui-card-border, color-mix(in srgb, var(--ui-border-strong, GrayText) 55%, transparent));
   border-radius: var(--ui-card-radius, 8px);
   background: var(--ui-surface, Canvas);
   color: var(--ui-ink, CanvasText);
@@ -68,7 +68,7 @@ ui-badge:has(> .ui-badge:focus-visible):not([data-dismissed]) [role="tooltip"] {
   ui-badge:hover:not([data-dismissed]) [role="tooltip"] { display: block; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  ui-badge [role="tooltip"] { animation: ui-badge-in 0.12s ease-out; }
+  ui-badge [role="tooltip"] { animation: ui-badge-in var(--ui-motion-quick) var(--ui-motion-ease-enter); }
   @keyframes ui-badge-in { from { opacity: 0; } }
 }
 

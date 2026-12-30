@@ -6,6 +6,15 @@ links, a Details dialog and a Share button that sends the project's page), each 
 site at `https://docs.evocaslab.com/<name>/`. A project's page is `/projects/<name>/` (releases at `#releases`); the
 former `/tools/<name>/` redirects there and its `releases.atom` is still served.
 
+## In plain words
+
+Think of this site (`docs.evocaslab.com`) as the front-lobby directory board for EvoCASLab's public
+software. Just as a building directory lists every office on one board with a short description and
+directions to the right floor, this website gathers every public EvoCASLab project into one place.
+Each project gets a clear card showing what it does, its latest release notes, and direct links to
+its documentation and source code. Whenever a new public project is added or updated, the directory
+refreshes every two hours so anyone can browse everything from a single starting page.
+
 ## Layout
 
 - `collect.py`: writes `data.json` from public GitHub data: every public, not archived repo of the organisation (except
@@ -57,7 +66,8 @@ former `/tools/<name>/` redirects there and its `releases.atom` is still served.
   (value on hover, focus and tap, arrow keys; a click on a bar lists that period's releases). The period switch is CSS
   only; without script the data table shows. The front page's CSP allows `style` attributes for the drawn SVG.
 - `site.toml`: how the cards are grouped, which are pinned and the default order; an unlisted tool goes under
-  "Other". `[text]` can replace a tool's GitHub description on its card.
+  "Other". `[text]` can replace a tool's GitHub description on its card. `[ask]` holds the questions of "What do you
+  want to check?", each linked to the tool that answers it.
 - Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
   (Docs or README, Source, Install), and marks that replay on click or mouse hover unless motion is reduced.
 - `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile
