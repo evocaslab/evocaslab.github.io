@@ -28,9 +28,9 @@ refreshes every two hours so anyone can browse everything from a single starting
   `tauri.conf.json`, `dossier.yaml`, the manifests and `action.yml`, else none; the page shows "tool" as "cli".
 - `build.py`: builds `_site/` (`index.html`, `projects/<name>/`, `schemas/`, `404.html`, `robots.txt`, `sitemap.xml`,
   `llms.txt`, `.well-known/security.txt`, icons) from that file and checks every page (meta CSP first in `<head>`,
-  `rel=canonical`, no script but the analytics beacon and `/vendor/ui.js` and `/search.js` on the front and project
-  pages, no inline style, no other third-party resource, outside links open in a new tab, and no mark that could run
-  script or load anything). A lockup
+  `rel=canonical`, no script but the analytics beacon and `/vendor/ui.js`, `/vendor/parts.js` and `/search.js` on the
+  front and project pages (plus `/vendor/chart.js` and JSON chart data on the front page), no inline style, no other
+  third-party resource, outside links open in a new tab, and no mark that could run script or load anything). A lockup
   mark is cut to its square tile and an endless animation is served playing once. Standard library only; the project
   cards come from `og_card.py`, so the build needs `uv`. Locally, from the real data:
 
@@ -66,7 +66,7 @@ refreshes every two hours so anyone can browse everything from a single starting
   "Other". `[text]` can replace a tool's GitHub description on its card. `[ask]` holds the questions of "What do you
   want to check?", each linked to the tool that answers it.
 - Cards: one badge style (icon, a few characters, the full sentence as tooltip and accessible name), action buttons
-  (Docs or README, Source, Install), and marks that replay on click or mouse hover unless motion is reduced.
+  (Docs or README, Source, Details, Share), and marks that replay on click or mouse hover unless motion is reduced.
 - `/tools.json` (built): the tools in the page's groups; `evocaslab/.github` renders the organisation profile
   README from it.
 - `static/vendor/`: the static layer of [evocaslab/ui](https://github.com/evocaslab/ui) at a pinned tag (tokens, copy button,
