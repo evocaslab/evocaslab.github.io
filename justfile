@@ -1,6 +1,6 @@
 set quiet
 
-# The gate: the tests, then build and check every page from the fixed test data (no network)
+# The gate: the tests, then build and check every page from the fixed test data (no network but uv's first download of resvg_py)
 [group('quality')]
 q-check:
     python3 -B -m unittest -q

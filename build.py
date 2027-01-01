@@ -1673,6 +1673,9 @@ def svg_problem(text: str) -> str | None:
                 return f"a reference to {value}"
             if _OUTSIDE.search(value):
                 return "a reference outside the file"
+            # A CSS escape can spell url( without the letters; a function still needs its literal bracket.
+            if "\\" in value and "(" in value:
+                return f"an escape in {attribute}"
         if tag == "style" and (_OUTSIDE.search(element.text or "") or "\\" in (element.text or "")):
             return "a style that loads something"
     return None
