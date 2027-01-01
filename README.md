@@ -53,7 +53,8 @@ refreshes every two hours so anyone can browse everything from a single starting
   result). The check asks every indexable page for its Open Graph and X card tags and a description of 100 to 200
   characters, and each project for a card of its own.
 - `test_collect.py`, `testdata/`: the rules that must hold (only public repos are read) and fixed data for the gate.
-- `justfile`: `just q-check`, the gate before a change lands (tests, a build from the test data, and an offline lychee check of every internal link when `lychee` is installed; no network). The link
+- `justfile`: `just q-check`, the gate before a change lands (tests, a build from the test data, and an offline lychee check of every internal link when `lychee` is installed). No network, except that on a cold
+  cache `uv` downloads `resvg_py` for the link preview cards (`og_card.py`). The link
   check always runs in `pages.yml`, on every push and pull request.
 - `static/search.js`: the Details and Share buttons (the system's share sheet, else a menu that copies the link,
   Markdown or the install command), the release links, search, the starter-pack, kind, language and topic filters and the sort control (`/` focuses, `Esc` clears,

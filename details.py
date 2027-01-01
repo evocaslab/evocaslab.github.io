@@ -113,7 +113,7 @@ def brand_word(text: str, key: str) -> str | None:
     elif value[:1] in (">", "|"):
         value = folded(body[found.end() :])
     else:
-        value = re.sub(r"\s+#.*$", "", value.split("}", 1)[0] if body.startswith("{") else value)
+        value = re.sub(r"\s+#.*$", "", re.split(r"[,}]", value, maxsplit=1)[0] if body.startswith("{") else value)
     return value.strip() or None
 
 
@@ -458,7 +458,7 @@ def note_items(body: str) -> list[tuple[str, str]]:
 def plain_item(item: str) -> str:
     """An item without its bullet, Markdown marks and work-item references."""
     line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", _BULLET.sub("", item))
-    line = re.sub(r"\s*\((?:[RB]-|#|[a-z]+#|[0-9a-f]{7,40}\))[^()]*\)?", "", line.replace("**", "").replace("`", ""))
+    line = re.sub(r"\s*\((?:[0-9a-f]{7,40}\)|(?:[RB]-|#|[a-z]+#)[^()]*\)?)", "", line.replace("**", "").replace("`", ""))
     return line.strip()
 
 

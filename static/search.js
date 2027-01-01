@@ -363,7 +363,8 @@ document.addEventListener("ui-chart-select", (event) => {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    // A badge or a chart that used the key already (parts.js, chart.js) keeps it.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     if (document.querySelector("dialog[open]")) return; // Esc belongs to the dialog
     const typing = event.target instanceof HTMLElement && event.target.matches("input, textarea, select");
     if (event.key === "/" && !typing) {
