@@ -99,6 +99,8 @@ class QrTest(unittest.TestCase):
             qr.encode("a", "H")
 
     def test_the_chosen_mask_has_the_lowest_penalty(self) -> None:
+        # By hand, an all-light 21x21: 42 lines of one run (19 each), 400 blocks (3 each), no dark module (100).
+        self.assertEqual(qr.penalty([[False] * 21 for _ in range(21)]), 42 * 19 + 400 * 3 + 100)
         text = "https://docs.evocaslab.com/projects/tierline/"
         best = qr.encode(text, "M")
         scores = [qr.penalty(qr.encode(text, "M", mask=m).modules) for m in range(8)]
