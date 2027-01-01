@@ -73,7 +73,7 @@ class FollowTest(unittest.TestCase):
         front = (out / "index.html").read_text(encoding="utf-8")
         dialog = front[front.index('<dialog class="quick-look"') :]
         dialog = dialog[: dialog.index("</dialog>")]
-        self.assertIn('<details class="qr"><summary class="button">QR code</summary>', dialog)
+        self.assertRegex(dialog, r'<details class="qr"><summary class="button"><svg class="mdi"[^>]*><path d="[^"]+"/></svg>QR code</summary>')
         self.assertIn('<img src="/qr/example.svg"', dialog)
         self.assertIn("<code>https://docs.evocaslab.com/projects/example/</code>", dialog)
         svg = (out / "qr" / "example.svg").read_text(encoding="utf-8")

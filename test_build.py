@@ -72,6 +72,16 @@ class CardTest(unittest.TestCase):
             self.assertTrue(found and found.group(1), f"{text} has no icon")
         self.assertEqual(len(re.findall(r'<svg class="mdi"[^>]*aria-hidden="true"', page)), page.count('<svg class="mdi"'))
 
+    def test_every_menu_link_section_heading_and_disclosure_has_an_icon(self) -> None:
+        bare: list[str] = []
+        for page in sorted((Path(self.tmp.name) / "out").rglob("*.html")):
+            html = page.read_text(encoding="utf-8")
+            menu = re.search(r'<nav aria-label="Site">.*?</nav>', html, re.DOTALL)
+            found = re.findall(r"<(?:h2|summary)\b[^>]*>(?!<svg)[^<]+", html)
+            found += re.findall(r"<a [^>]*>(?!<svg)[^<]+", menu.group(0) if menu else "")
+            bare += [f"{page.parent.name}/{page.name}: {tag}" for tag in found]
+        self.assertEqual(bare, [])
+
     def test_the_script_opens_closes_and_restores_by_the_address(self) -> None:
         for part in ("pushState", "hashchange", "popstate", "history.back()", 'event.key === "Enter"', "showModal"):
             self.assertIn(part, self.script)
