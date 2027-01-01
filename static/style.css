@@ -258,6 +258,12 @@ main > details > p,
   fill: currentcolor;
 }
 
+h2 > .mdi,
+summary > .mdi {
+  margin-inline-end: 0.4em;
+  vertical-align: -0.15em;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

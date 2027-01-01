@@ -58,6 +58,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import qr
+from headings import with_icons
 
 HERE = Path(__file__).resolve().parent
 HOST = "https://docs.evocaslab.com"
@@ -466,7 +467,7 @@ def layout(page: Page) -> str:
 </nav>
 </header>
 <main id="main">
-{page.body}
+{with_icons(page.body)}
 </main>
 <footer class="site-footer">
 <p>Docs for the public projects of <a href="{LAB}">{BRAND}</a> ·
