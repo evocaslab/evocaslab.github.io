@@ -26,6 +26,8 @@ class CardTest(unittest.TestCase):
             bare.pop(key, None)
         bare["downloads"] = []
         data["tools"].append(bare)
+        # After the copy: "example" has a brand book to keep off the card, "bare" has none.
+        data["tools"][0]["brand_book"] = "https://docs.evocaslab.com/example/brand/"
         (root / "data.json").write_text(json.dumps(data), encoding="utf-8")
         build.build(root / "data.json", root / "out")
         cls.index = (root / "out/index.html").read_text(encoding="utf-8")
@@ -47,8 +49,9 @@ class CardTest(unittest.TestCase):
     def test_the_card_is_short(self) -> None:
         card = self.card_without_dialog("example")
         self.assertIn('class="tagline"', card)
-        for gone in ("Mission", "Vision", "Show what a tool page holds", "Install", "Brand", "First release."):
+        for gone in ("Mission", "Vision", "Show what a tool page holds", "Install", "Brand", "1 schema", "First release."):
             self.assertNotIn(gone, card)
+            self.assertIn(gone, self.card("example"), "the dialog has it, so the card could show it")
         self.assertEqual(card.count('class="button'), 3, "two actions and the Details button")
 
     def test_the_details_hold_the_rest_at_a_stable_address(self) -> None:
@@ -77,14 +80,29 @@ class CardTest(unittest.TestCase):
         for page in sorted((Path(self.tmp.name) / "out").rglob("*.html")):
             html = page.read_text(encoding="utf-8")
             menu = re.search(r'<nav aria-label="Site">.*?</nav>', html, re.DOTALL)
+            if 'http-equiv="refresh"' not in html:
+                self.assertTrue(menu, f"{page}: no site menu")
             found = re.findall(r"<(?:h2|summary)\b[^>]*>(?!<svg)[^<]+", html)
             found += re.findall(r"<a [^>]*>(?!<svg)[^<]+", menu.group(0) if menu else "")
             bare += [f"{page.parent.name}/{page.name}: {tag}" for tag in found]
         self.assertEqual(bare, [])
 
     def test_the_script_opens_closes_and_restores_by_the_address(self) -> None:
-        for part in ("pushState", "hashchange", "popstate", "history.back()", 'event.key === "Enter"', "showModal"):
-            self.assertIn(part, self.script)
+        # Whole lines, so a name in a comment or in another listener does not count.
+        lines = {line.strip() for line in self.script.splitlines()}
+        for statement in (
+            'const push = (dialog) => window.history.pushState({ quickLook: dialog.id }, "", `#${dialog.id}`);',
+            "if (dialog.id === here() && !dialog.open) dialog.showModal();",
+            "else if (dialog.id !== here() && dialog.open) dialog.close();",
+            'button.addEventListener("click", () => dialog.showModal());',
+            "dialog.showModal();",
+            "if (window.history.state?.quickLook === dialog.id) window.history.back();",
+            'else window.history.replaceState(null, "", window.location.pathname + window.location.search);',
+            'window.addEventListener("hashchange", later);',
+            'window.addEventListener("popstate", later);',
+            'if (event.target === card && (event.key === "Enter" || event.key === " ")) {',
+        ):
+            self.assertIn(statement, lines)
 
     def test_the_highlight_moves_nothing_and_respects_reduced_motion(self) -> None:
         self.assertRegex(self.css, r"\.tool-card\.openable:hover,\s*\.tool-card\.openable:focus-within \{")

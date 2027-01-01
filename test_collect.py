@@ -122,9 +122,26 @@ class CollectTest(unittest.TestCase):
                 animated and animated.removeprefix("repos/x/y/contents/"),
             )
 
-        for path in details.ANIMATED_MARKS:
+        # Listed here, not read from details.py: a layout removed there must fail.
+        for path in (
+            "brand/logo-mark-animated.svg",
+            "brand/generated/animated-mark.svg",
+            "branding/mark-animated.svg",
+            "brand/generated/opening.svg",
+            "brand/logo-animated.svg",
+            "brand/generated/animated.svg",
+        ):
             self.assertEqual(found(path), (path, path), path)
-        for path in details.MARKS:
+        for path in (
+            "brand/logo-mark.svg",
+            "brand/masters/mark.svg",
+            "brand/generated/mark.svg",
+            "branding/mark.svg",
+            "brand/masters/small-mark.svg",
+            "brand/favicon.svg",
+            "branding/favicon.svg",
+            "assets/logo.svg",
+        ):
             self.assertEqual(found(path), (path, None), path)
 
     def test_a_lockup_is_cut_to_its_tile_and_plays_once(self) -> None:
