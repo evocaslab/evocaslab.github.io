@@ -159,8 +159,9 @@ class CollectTest(unittest.TestCase):
             build.build(Path(__file__).parent / "testdata" / "data.json", out, datetime(2026, 1, 2, tzinfo=UTC))
             self.assertEqual(build.check(out), [])
             page = (out / "projects" / "example" / "index.html").read_text(encoding="utf-8")
-            for text in ("Small example", "<h2>Mission</h2>", "A build check that sees every part."):
+            for text in ("Small example", "A build check that sees every part."):
                 self.assertIn(text, page)
+            self.assertRegex(page, r'<h2><svg class="mdi"[^>]*><path d="[^"]+"/></svg>Mission</h2>')
             front = (out / "index.html").read_text(encoding="utf-8")
             for text in ('href="/projects/example/"',"Small example", 'id="period-months"', '{"slot":"2026-01","commits":1}', build.CHART_SCRIPT):
                 self.assertIn(text, front)
