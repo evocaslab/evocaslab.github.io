@@ -103,7 +103,9 @@
             if (dlg.showModal) dlg.showModal();
             else dlg.setAttribute("open", "");
           } else if (t === dlg && dlg.close) {
-            dlg.close(); /* a click on the backdrop lands on the dialog element itself */
+            /* The backdrop and the dialog's own padding both land on the dialog: only a click outside its box closes. */
+            var r = dlg.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
           }
         });
       }

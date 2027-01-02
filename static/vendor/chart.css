@@ -39,7 +39,8 @@ ui-chart .ui-chart-swatch { display: inline-block; width: 0.75rem; height: 0.75r
 ui-chart .ui-chart-area { position: relative; width: 100%; touch-action: pan-y; }
 ui-chart .ui-chart-overlay { position: absolute; inset: 0; pointer-events: none; }
 ui-chart .ui-chart-tip {
-  position: absolute; z-index: 1; pointer-events: none; max-width: 16rem; padding: 0.25rem 0.5rem; font-size: 0.875rem;
+  position: absolute; z-index: 1; pointer-events: none; width: max-content; box-sizing: border-box; max-width: min(16rem, 100%);
+  overflow-wrap: anywhere; padding: 0.25rem 0.5rem; font-size: 0.875rem;
   color: var(--ui-tip-fg, Canvas); background: var(--ui-tip-bg, CanvasText); border-radius: var(--ui-control-radius, 0.5rem);
 }
 ui-chart .ui-chart-tip[hidden] { display: none; }

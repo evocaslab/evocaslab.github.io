@@ -19,8 +19,10 @@
   const DASHES = ["", "6 3", "2 3", "8 3 2 3"];
   const HOUR = 3600000;
   const DAY = 24 * HOUR;
-  const TIME_STEPS = [HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 91 * DAY, 182 * DAY, 365 * DAY];
+  const TIME_STEPS = [...[1000, 60000].flatMap((unit) => [1, 2, 5, 10, 15, 30].map((n) => n * unit)), HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 91 * DAY, 182 * DAY, 365 * DAY];
   function esc(text) {
+      if (!/[&<>"]/.test(text))
+          return text;
       return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function r2(n) {
@@ -33,10 +35,10 @@
   function pad(n) {
       return String(n).padStart(2, "0");
   }
-  function formatTime(ms, withClock) {
+  function formatTime(ms, withClock, withSeconds = false) {
       const d = new Date(ms);
       const date = `${String(d.getUTCFullYear())}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-      return withClock ? `${date} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` : date;
+      return withClock ? `${date} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${withSeconds ? `:${pad(d.getUTCSeconds())}` : ""}` : date;
   }
   function niceStep(raw) {
       const exp = 10 ** Math.floor(Math.log10(raw));
@@ -64,6 +66,12 @@
   function niceScale(lo, hi, fixed) {
       let a = lo;
       let b = hi;
+      if (b < a) {
+          if (fixed.lo)
+              b = a;
+          else
+              a = b;
+      }
       if (b - a <= 0) {
           a -= 1;
           b += 1;
@@ -75,10 +83,16 @@
           b = Math.ceil(b / step - 1e-9) * step;
       return { lo: Number(a.toPrecision(12)), hi: Number(b.toPrecision(12)), ticks: multiples(a, b, step) };
   }
-  function timeScale(lo, hi) {
+  function timeScale(lo, hi, fixed) {
       var _a;
       let a = lo;
       let b = hi;
+      if (b < a) {
+          if (fixed.lo)
+              b = a;
+          else
+              a = b;
+      }
       if (b - a <= 0) {
           a -= DAY;
           b += DAY;
@@ -130,73 +144,126 @@
       const pts = `${r2(cx)},${r2(cy - r * 1.2)} ${r2(cx + r * 1.2)},${r2(cy + r)} ${r2(cx - r * 1.2)},${r2(cy + r)}`;
       return `<polygon points="${pts}"${extra}/>`;
   }
+  function holeKey(series, x) {
+      return `${String(series)}|${String(x)}`;
+  }
+  function xValue(raw, xType, categories) {
+      if (xType !== "category")
+          return toNumber(raw, xType === "time");
+      const label = String(raw);
+      if (!categories.includes(label))
+          categories.push(label);
+      return categories.indexOf(label);
+  }
+  function missingDays(spec, positions) {
+      var _a, _b;
+      if (spec.x.every !== "day" || spec.x.type !== "time" || positions.length === 0)
+          return [];
+      const have = new Set(positions.map((x) => Math.floor(x / DAY)));
+      const first = Math.floor(((_a = spec.x.min) !== null && _a !== void 0 ? _a : Math.min(...positions)) / DAY);
+      const last = Math.floor(((_b = spec.x.max) !== null && _b !== void 0 ? _b : Math.max(...positions)) / DAY);
+      const out = [];
+      for (let day = first; day <= last && day - first < 3660; day += 1)
+          if (!have.has(day))
+              out.push(day * DAY);
+      return out;
+  }
   function collect(spec, rows, xType) {
       const seriesNames = spec.series === undefined ? [spec.y.label] : [];
       const categories = [];
       const data = [];
+      const positions = new Set();
+      const holes = new Set();
       rows.forEach((row, index) => {
           var _a, _b, _c;
           const name = spec.series === undefined ? spec.y.label : cell((_a = row[spec.series]) !== null && _a !== void 0 ? _a : null);
           if (!seriesNames.includes(name))
               seriesNames.push(name);
           const rawX = (_b = row[spec.x.field]) !== null && _b !== void 0 ? _b : null;
-          const y = toNumber((_c = row[spec.y.field]) !== null && _c !== void 0 ? _c : null, false);
-          if (y === null || rawX === null)
+          if (rawX === null)
               return;
-          let x;
-          if (xType === "category") {
-              const label = String(rawX);
-              if (!categories.includes(label))
-                  categories.push(label);
-              x = categories.indexOf(label);
-          }
-          else {
-              x = toNumber(rawX, xType === "time");
-          }
-          if (x !== null)
-              data.push({ row: index, series: seriesNames.indexOf(name), x, y });
+          const x = xValue(rawX, xType, categories);
+          if (x === null)
+              return;
+          positions.add(x);
+          const series = seriesNames.indexOf(name);
+          const y = toNumber((_c = row[spec.y.field]) !== null && _c !== void 0 ? _c : null, false);
+          if (y === null)
+              holes.add(holeKey(series, x));
+          else
+              data.push({ row: index, series, x, y });
       });
-      return { seriesNames, categories, data };
+      for (const x of missingDays(spec, [...positions])) {
+          positions.add(x);
+          seriesNames.forEach((_, series) => holes.add(holeKey(series, x)));
+      }
+      return { seriesNames, categories, data, positions: [...positions].sort((a, b) => a - b), holes };
   }
-  function barStep(data, time) {
-      const xs = [...new Set(data.map((d) => d.x))].sort((a, b) => a - b);
+  function barStep(xs, time) {
       const steps = xs.slice(1).map((x, i) => { var _a; return x - ((_a = xs[i]) !== null && _a !== void 0 ? _a : x); });
       const alone = time ? DAY : 1;
       return steps.length > 0 ? Math.min(...steps) : alone;
+  }
+  function isBarKind(kind) {
+      return kind === "bar" || kind === "grouped-bar" || kind === "stacked-bar";
+  }
+  function unfinishedAt(m) {
+      const raw = m.spec.unfinished;
+      if (raw === undefined)
+          return undefined;
+      const x = m.xType === "category" ? m.categories.indexOf(String(raw)) : toNumber(raw, m.xType === "time");
+      return x === null || !m.positions.includes(x) ? undefined : x;
+  }
+  function stackBreaks(c, hidden) {
+      const have = new Set(c.data.map((d) => holeKey(d.series, d.x)));
+      const shown = c.seriesNames.flatMap((name, i) => (hidden.has(name) ? [] : [i]));
+      return new Set(c.positions.filter((x) => shown.some((series) => !have.has(holeKey(series, x)))));
+  }
+  function yValues(visible, stack) {
+      var _a;
+      if (!stack)
+          return visible.map((d) => d.y);
+      const totals = new Map();
+      for (const d of visible)
+          totals.set(d.x, ((_a = totals.get(d.x)) !== null && _a !== void 0 ? _a : 0) + d.y);
+      return [...totals.values()];
   }
   function xScaleOf(model, spec, options) {
       var _a, _b, _c, _d;
       const xType = (_a = spec.x.type) !== null && _a !== void 0 ? _a : (spec.kind === "scatter" ? "number" : "category");
       if (xType === "category" || model.data.length === 0)
           return {};
-      const xs = model.data.map((d) => d.x);
+      const xs = model.positions;
       const domain = [(_b = spec.x.min) !== null && _b !== void 0 ? _b : Math.min(...xs), (_c = spec.x.max) !== null && _c !== void 0 ? _c : Math.max(...xs)];
       const zoomed = options.xRange !== undefined;
-      const pad = spec.kind === "bar" || spec.kind === "grouped-bar" ? barStep(model.data, xType === "time") / 2 : 0;
+      const pad = isBarKind(spec.kind) ? barStep(xs, xType === "time") / 2 : 0;
       const [from, to] = (_d = options.xRange) !== null && _d !== void 0 ? _d : domain;
       const lo = from <= domain[0] ? from - pad : from;
       const hi = to >= domain[1] ? to + pad : to;
-      if (xType === "time")
-          return { domain, scale: timeScale(lo, hi) };
-      return { domain, scale: niceScale(lo, hi, { lo: zoomed || spec.x.min !== undefined, hi: zoomed || spec.x.max !== undefined }) };
+      const fixed = { lo: zoomed || spec.x.min !== undefined, hi: zoomed || spec.x.max !== undefined };
+      return { domain, scale: xType === "time" ? timeScale(lo, hi, fixed) : niceScale(lo, hi, fixed) };
   }
   function buildModel(spec, rows, options) {
-      var _a, _b, _c, _d;
+      var _a, _b, _c, _d, _e, _f, _g, _h;
       const xType = (_a = spec.x.type) !== null && _a !== void 0 ? _a : (spec.kind === "scatter" ? "number" : "category");
-      const isBar = spec.kind === "bar" || spec.kind === "grouped-bar";
+      const isStack = spec.kind === "stacked-bar" || spec.kind === "stacked-area";
+      const isBar = isBarKind(spec.kind);
       const collected = collect(spec, rows, xType);
       const hidden = new Set((_b = options.hidden) !== null && _b !== void 0 ? _b : []);
       const { domain, scale } = xScaleOf(collected, spec, options);
-      const visible = collected.data.filter((d) => { var _a; return !hidden.has((_a = collected.seriesNames[d.series]) !== null && _a !== void 0 ? _a : "") && (scale === undefined || (d.x >= scale.lo && d.x <= scale.hi)); });
-      const ys = visible.map((d) => d.y);
+      const broken = isStack ? stackBreaks(collected, hidden) : new Set();
+      const visible = collected.data.filter((d) => { var _a; return !hidden.has((_a = collected.seriesNames[d.series]) !== null && _a !== void 0 ? _a : "") && !broken.has(d.x) && (scale === undefined || (d.x >= scale.lo && d.x <= scale.hi)); });
+      const ys = yValues(visible, isStack);
+      const fromZero = isBar || isStack;
       let yLo = (_c = spec.y.min) !== null && _c !== void 0 ? _c : (ys.length > 0 ? Math.min(...ys) : 0);
       let yHi = (_d = spec.y.max) !== null && _d !== void 0 ? _d : (ys.length > 0 ? Math.max(...ys) : 1);
-      if (isBar && spec.y.min === undefined)
+      if (fromZero && spec.y.min === undefined)
           yLo = Math.min(yLo, 0);
-      if (isBar && spec.y.max === undefined)
+      if (fromZero && spec.y.max === undefined)
           yHi = Math.max(yHi, 0);
       const yScale = niceScale(yLo, yHi, { lo: spec.y.min !== undefined, hi: spec.y.max !== undefined });
-      return { ...collected, spec, xType, categorical: xType === "category", isBar, hidden, xDomain: domain, xScale: scale, yScale, visible, classes: options.colours === "class" };
+      const words = { noData: (_f = (_e = options.words) === null || _e === void 0 ? void 0 : _e.noData) !== null && _f !== void 0 ? _f : "no data", unfinished: (_h = (_g = options.words) === null || _g === void 0 ? void 0 : _g.unfinished) !== null && _h !== void 0 ? _h : "not finished" };
+      return { ...collected, spec, xType, categorical: xType === "category", isBar, isStack, broken, words, hidden, xDomain: domain, xScale: scale, yScale, visible, classes: options.colours === "class", interactive: options.interactive === true };
   }
   function legendLayout(names, width) {
       const items = [];
@@ -250,7 +317,7 @@
           legend: lay.items,
           px: (v) => (m.categorical ? left + ((v + 0.5) / Math.max(m.categories.length, 1)) * plotW : left + ((v - xs.lo) / (xs.hi - xs.lo)) * plotW),
           py: (v) => top + plotH - ((v - m.yScale.lo) / (m.yScale.hi - m.yScale.lo)) * plotH,
-          xLabel: (v) => (m.xType === "time" ? formatTime(v, clock) : formatNumber(v)),
+          xLabel: (v) => (m.xType === "time" ? formatTime(v, clock, xs.hi - xs.lo < 600000) : formatNumber(v)),
       };
   }
   function drawLegend(m, l) {
@@ -264,7 +331,7 @@
           const gx = l.left - 8 + item.x;
           const dash = (_a = DASHES[i % 4]) !== null && _a !== void 0 ? _a : "";
           let swatch;
-          if (m.isBar)
+          if (m.isBar || m.isStack)
               swatch = `<rect x="${r2(gx)}" y="${r2(cy - 5)}" width="14" height="10"${paint("fill", i, m.classes)}/>`;
           else if (m.spec.kind === "line") {
               const dashAttr = dash === "" ? "" : ` stroke-dasharray="${dash}"`;
@@ -329,27 +396,106 @@
   function readout(m, l, d) {
       var _a, _b;
       const xText = m.categorical ? ((_a = m.categories[d.x]) !== null && _a !== void 0 ? _a : "") : l.xLabel(d.x);
-      const body = `${xText}: ${withUnit(formatNumber(d.y), m.spec.y.unit)}`;
+      const note = d.x === unfinishedAt(m) ? `, ${m.words.unfinished}` : "";
+      const body = `${xText}: ${withUnit(formatNumber(d.y), m.spec.y.unit)}${note}`;
       return m.seriesNames.length > 1 || m.spec.series !== undefined ? `${(_b = m.seriesNames[d.series]) !== null && _b !== void 0 ? _b : ""}, ${body}` : body;
   }
+  function bandWidth(m, l) {
+      const scale = m.xScale;
+      if (scale === undefined)
+          return l.plotW / Math.max(m.categories.length, 1);
+      return (barStep(m.positions, m.xType === "time") / (scale.hi - scale.lo)) * l.plotW;
+  }
   function drawBars(m, l) {
-      var _a;
+      var _a, _b;
       const out = [];
       const points = [];
-      const scale = m.xScale;
-      const band = scale === undefined ? l.plotW / Math.max(m.categories.length, 1) : (barStep(m.data, m.xType === "time") / (scale.hi - scale.lo)) * l.plotW;
-      const group = band * 0.8;
-      const each = group / m.seriesNames.length;
+      const group = bandWidth(m, l) * 0.8;
+      const each = m.isStack ? group : group / m.seriesNames.length;
       const zero = l.py(Math.min(Math.max(0, m.yScale.lo), m.yScale.hi));
-      for (const d of m.visible) {
+      const tops = new Map();
+      for (const d of [...m.visible].sort((a, b) => (m.isStack ? a.series - b.series : 0))) {
           const name = (_a = m.seriesNames[d.series]) !== null && _a !== void 0 ? _a : "";
-          const x0 = (scale === undefined ? l.left + d.x * band + (band - group) / 2 : l.px(d.x) - group / 2) + d.series * each;
-          const y1 = l.py(d.y);
-          const barY = Math.min(y1, zero);
-          out.push(`<rect data-series="${esc(name)}" x="${r2(x0)}" y="${r2(barY)}" width="${r2(Math.max(each - 1, 1))}" height="${r2(Math.abs(zero - y1))}"${paint("fill", d.series, m.classes)}/>`);
+          const x0 = l.px(d.x) - group / 2 + (m.isStack ? 0 : d.series * each);
+          const below = m.isStack ? ((_b = tops.get(d.x)) !== null && _b !== void 0 ? _b : 0) : 0;
+          if (m.isStack)
+              tops.set(d.x, below + d.y);
+          const base = m.isStack ? l.py(below) : zero;
+          const y1 = l.py(below + d.y);
+          const barY = Math.min(y1, base);
+          out.push(`<rect data-series="${esc(name)}" x="${r2(x0)}" y="${r2(barY)}" width="${r2(Math.max(each - 1, 1))}" height="${r2(Math.abs(base - y1))}"${paint("fill", d.series, m.classes)}/>`);
           points.push({ series: name, row: d.row, px: x0 + each / 2, py: barY, label: readout(m, l, d) });
       }
       return { out, points };
+  }
+  function stackRuns(m) {
+      const runs = [];
+      let run = [];
+      for (const x of [...m.positions, undefined]) {
+          if (x !== undefined && !m.broken.has(x))
+              run.push(x);
+          else if (run.length > 0) {
+              runs.push(run);
+              run = [];
+          }
+      }
+      return runs;
+  }
+  function drawAreas(m, l) {
+      const out = [];
+      const points = [];
+      const values = new Map(m.visible.map((d) => [holeKey(d.series, d.x), d]));
+      const tops = new Map();
+      const thin = Math.min(bandWidth(m, l) * 0.4, 12);
+      m.seriesNames.forEach((name, i) => {
+          var _a;
+          if (m.hidden.has(name))
+              return;
+          for (const run of stackRuns(m)) {
+              const upper = [];
+              const lower = [];
+              for (const x of run) {
+                  const d = values.get(holeKey(i, x));
+                  if (d === undefined)
+                      continue;
+                  const below = (_a = tops.get(x)) !== null && _a !== void 0 ? _a : 0;
+                  tops.set(x, below + d.y);
+                  const edges = run.length === 1 ? [l.px(x) - thin / 2, l.px(x) + thin / 2] : [l.px(x)];
+                  for (const px of edges) {
+                      upper.push(`${r2(px)},${r2(l.py(below + d.y))}`);
+                      lower.unshift(`${r2(px)},${r2(l.py(below))}`);
+                  }
+                  points.push({ series: name, row: d.row, px: l.px(x), py: l.py(below + d.y), label: readout(m, l, d) });
+              }
+              if (upper.length > 0)
+                  out.push(`<polygon data-series="${esc(name)}" points="${[...upper, ...lower].join(" ")}"${paint("fill", i, m.classes)}/>`);
+          }
+      });
+      return { out, points };
+  }
+  function column(m, l, { x, kind }) {
+      const width = Math.max(bandWidth(m, l) * 0.9, 4);
+      const word = kind === "missing" ? m.words.noData : m.words.unfinished;
+      const half = labelWidth(word) / 2;
+      const centre = Math.min(Math.max(l.px(x), half), l.width - half);
+      const fill = kind === "unfinished" ? ' fill="currentColor" fill-opacity="0.08"' : ' fill="none"';
+      const rect = `<rect class="ui-chart-${kind}" x="${r2(l.px(x) - width / 2)}" y="${r2(l.top)}" width="${r2(width)}" height="${r2(l.plotH)}"${fill} stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="3 3"${m.interactive ? ` data-word="${esc(word)}" pointer-events="all"/>` : `><title>${esc(word)}</title></rect>`}`;
+      return kind === "unfinished" ? `${rect}<text x="${r2(centre)}" y="${r2(l.top - 2)}" text-anchor="middle" fill="currentColor">${esc(word)}</text>` : rect;
+  }
+  function drawColumns(m, l) {
+      const out = [];
+      const inView = (x) => m.xScale === undefined || (x >= m.xScale.lo && x <= m.xScale.hi);
+      if (m.isBar || m.isStack) {
+          const shown = new Set(m.visible.map((d) => d.x));
+          const anyShown = m.seriesNames.some((name) => !m.hidden.has(name));
+          for (const x of m.positions)
+              if (anyShown && !shown.has(x) && inView(x))
+                  out.push(column(m, l, { x, kind: "missing" }));
+      }
+      const today = unfinishedAt(m);
+      if (today !== undefined && inView(today))
+          out.push(column(m, l, { x: today, kind: "unfinished" }));
+      return out;
   }
   function drawPoints(m, l) {
       var _a;
@@ -362,7 +508,11 @@
               const mine = sorted.filter((d) => d.series === i);
               if (mine.length === 0)
                   return;
-              const path = mine.map((d, k) => `${k === 0 ? "M" : "L"}${r2(l.px(d.x))} ${r2(l.py(d.y))}`).join("");
+              const gapBefore = (d, k) => {
+                  const prev = mine[k - 1];
+                  return prev === undefined || m.positions.some((x) => x > prev.x && x < d.x && m.holes.has(holeKey(i, x)));
+              };
+              const path = mine.map((d, k) => `${gapBefore(d, k) ? "M" : "L"}${r2(l.px(d.x))} ${r2(l.py(d.y))}`).join("");
               const dash = (_a = DASHES[i % 4]) !== null && _a !== void 0 ? _a : "";
               const dashAttr = dash === "" ? "" : ` stroke-dasharray="${dash}"`;
               out.push(`<path data-series="${esc(name)}" d="${path}" fill="none" stroke-width="2" stroke-linejoin="round"${dashAttr}${paint("stroke", i, m.classes)}/>`);
@@ -397,48 +547,88 @@
       });
       return texts.length === 0 ? [] : [`<g class="ui-chart-labels" fill="currentColor">`, ...texts, "</g>"];
   }
-  function buildTable(spec, rows) {
+  function tableRows(spec, m, rows) {
+      const days = missingDays(spec, rows.flatMap((row) => { var _a, _b; return (_b = toNumber((_a = row[spec.x.field]) !== null && _a !== void 0 ? _a : null, true)) !== null && _b !== void 0 ? _b : []; }));
+      if (days.length === 0)
+          return rows;
+      const added = days.flatMap((day) => m.seriesNames.map((name) => {
+          const row = { [spec.x.field]: formatTime(day, false), [spec.y.field]: null };
+          if (spec.series !== undefined)
+              row[spec.series] = name;
+          return row;
+      }));
+      const at = (row) => { var _a, _b; return (_b = toNumber((_a = row[spec.x.field]) !== null && _a !== void 0 ? _a : null, true)) !== null && _b !== void 0 ? _b : 0; };
+      return [...rows, ...added].sort((a, b) => at(a) - at(b));
+  }
+  function buildTable(m, rows) {
+      const { spec } = m;
       const head = [spec.series === undefined ? "" : `<th scope="col">${esc(spec.series)}</th>`, `<th scope="col">${esc(axisTitle(spec.x))}</th>`, `<th scope="col">${esc(axisTitle(spec.y))}</th>`].join("");
-      const body = rows
+      const body = tableRows(spec, m, rows)
           .map((row) => {
-          var _a, _b, _c;
+          var _a, _b, _c, _d;
           const s = spec.series === undefined ? "" : `<td>${esc(cell((_a = row[spec.series]) !== null && _a !== void 0 ? _a : null))}</td>`;
-          return `<tr>${s}<td>${esc(cell((_b = row[spec.x.field]) !== null && _b !== void 0 ? _b : null))}</td><td>${esc(cell((_c = row[spec.y.field]) !== null && _c !== void 0 ? _c : null))}</td></tr>`;
+          const x = cell((_b = row[spec.x.field]) !== null && _b !== void 0 ? _b : null);
+          const note = spec.unfinished !== undefined && x === String(spec.unfinished) ? ` (${m.words.unfinished})` : "";
+          const y = toNumber((_c = row[spec.y.field]) !== null && _c !== void 0 ? _c : null, false) === null ? m.words.noData : cell((_d = row[spec.y.field]) !== null && _d !== void 0 ? _d : null);
+          return `<tr>${s}<td>${esc(x + note)}</td><td>${esc(y)}</td></tr>`;
       })
           .join("\n");
       return `<table class="ui-chart-table">\n<caption>${esc(spec.title)}</caption>\n<thead><tr>${head}</tr></thead>\n<tbody>\n${body}\n</tbody>\n</table>`;
   }
-  function svgOpen(spec, l) {
+  function svgOpen(spec, l, interactive) {
       var _a;
       const titleId = `${l.prefix}-title`;
       const descId = `${l.prefix}-desc`;
-      const hasDesc = spec.summary !== undefined && spec.summary !== "";
+      const summary = (_a = spec.summary) !== null && _a !== void 0 ? _a : "";
+      const hasDesc = summary !== "";
+      const name = interactive
+          ? `aria-label="${esc(hasDesc ? `${spec.title} ${summary}` : spec.title)}"`
+          : `aria-labelledby="${titleId}${hasDesc ? ` ${descId}` : ""}"`;
       const out = [
-          `<svg xmlns="http://www.w3.org/2000/svg" class="ui-chart-svg" viewBox="0 0 ${String(l.width)} ${String(l.height)}" width="${String(l.width)}" height="${String(l.height)}" role="img" font-size="${String(FONT_PX)}" font-family="inherit" aria-labelledby="${titleId}${hasDesc ? ` ${descId}` : ""}">`,
-          `<title id="${titleId}">${esc(spec.title)}</title>`,
+          `<svg xmlns="http://www.w3.org/2000/svg" class="ui-chart-svg" viewBox="0 0 ${String(l.width)} ${String(l.height)}" width="${String(l.width)}" height="${String(l.height)}" role="img" font-size="${String(FONT_PX)}" font-family="inherit" ${name}>`,
       ];
+      if (interactive)
+          return out;
+      out.push(`<title id="${titleId}">${esc(spec.title)}</title>`);
       if (hasDesc)
-          out.push(`<desc id="${descId}">${esc((_a = spec.summary) !== null && _a !== void 0 ? _a : "")}</desc>`);
+          out.push(`<desc id="${descId}">${esc(summary)}</desc>`);
       return out;
+  }
+  function placeTip(at, tip, plot) {
+      const clamp = (v, max) => Math.max(Math.min(v, max), 0);
+      const before = at.px - 12 - tip.width;
+      const after = at.px + 12;
+      const above = at.py - 8 - tip.height;
+      const fitsAfter = after + tip.width <= plot.width;
+      if (before >= 0 || fitsAfter) {
+          const left = before >= 0 && (at.px > plot.width / 2 || !fitsAfter) ? before : after;
+          return { left, top: clamp(above, plot.height - tip.height) };
+      }
+      return { left: clamp(at.px - tip.width / 2, plot.width - tip.width), top: above >= 0 ? above : clamp(at.py + 12, plot.height - tip.height) };
   }
   function renderChart(spec, rows, options = {}) {
       const m = buildModel(spec, rows, options);
       const l = buildLayout(m, options);
-      const out = svgOpen(spec, l);
+      const out = svgOpen(spec, l, m.interactive);
       if (!m.categorical)
           out.push(`<clipPath id="${l.prefix}-clip"><rect x="${r2(l.left)}" y="${r2(l.top)}" width="${r2(l.plotW)}" height="${r2(l.plotH)}"/></clipPath>`);
       out.push(...drawLegend(m, l), ...drawAxes(m, l));
-      const marks = m.isBar ? drawBars(m, l) : drawPoints(m, l);
-      out.push(`<g class="ui-chart-marks"${m.categorical ? "" : ` clip-path="url(#${l.prefix}-clip)"`}>`, ...marks.out);
+      let draw = m.isBar ? drawBars : drawPoints;
+      if (spec.kind === "stacked-area")
+          draw = drawAreas;
+      const marks = draw(m, l);
+      out.push(`<g class="ui-chart-marks"${m.categorical ? "" : ` clip-path="url(#${l.prefix}-clip)"`}>`, ...drawColumns(m, l), ...marks.out);
       const labels = drawLabels(m, l, marks.points);
       out.push(...(labels.length === 0 ? ["</g></svg>"] : ["</g>", ...labels, "</svg>"]));
       const warnings = [];
       if (m.data.length > POINT_BUDGET) {
           warnings.push(`${String(m.data.length)} marks is over the budget of ${String(POINT_BUDGET)}: aggregate the data, or use a canvas chart library (ECharts, uPlot) for a dense chart.`);
       }
+      if (m.isStack && m.data.some((d) => d.y < 0))
+          warnings.push("A stacked chart needs values of 0 or more: use a line or grouped bars.");
       const result = {
           svg: out.join("\n"),
-          table: buildTable(spec, rows),
+          table: buildTable(m, rows),
           points: marks.points,
           legend: m.seriesNames.map((name, i) => ({ series: name, token: tokenOf(i), colour: seriesColour(i), hidden: m.hidden.has(name) })),
           warnings,
@@ -492,6 +682,7 @@
     var xRange = null;
     var active = null;
     var hovered = false;
+    var band = null; /* the word of a shaded band under the pointer */
     var drag = null;
     var dragged = false;
     var result = null;
@@ -584,7 +775,8 @@
     function draw(rebuildTools) {
       var width = Math.floor(plot.clientWidth);
       if (width <= 0) return;
-      var options = { width: width, height: height, hidden: hidden, legend: "none", idPrefix: id, colours: "class" };
+      var options = { width: width, height: height, hidden: hidden, legend: "none", idPrefix: id, colours: "class", interactive: true };
+      band = null;
       if (xRange) options.xRange = xRange;
       result = renderChart(spec, rows, options);
       var drawn = new w.DOMParser().parseFromString(result.svg, "image/svg+xml");
@@ -679,14 +871,14 @@
           '" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-dasharray="4 2"/>';
       }
       overlay.replaceChildren.apply(overlay, svgNodes('<svg xmlns="http://www.w3.org/2000/svg">' + parts + "</svg>"));
-      tip.hidden = !p;
+      var shown = p || band;
+      tip.hidden = !shown;
       readout.textContent = p ? p.label : "";
-      if (p) {
-        var right = p.px > plot.clientWidth / 2;
-        tip.textContent = p.label;
-        tip.style.left = p.px + "px";
-        tip.style.top = Math.max(p.py - 8, 0) + "px";
-        tip.style.transform = "translate(" + (right ? "calc(-100% - 12px)" : "12px") + ", -100%)";
+      if (shown) {
+        tip.textContent = shown.label;
+        var at = placeTip(shown, { width: tip.offsetWidth, height: tip.offsetHeight }, { width: area.clientWidth, height: area.clientHeight });
+        tip.style.left = at.left + "px";
+        tip.style.top = at.top + "px";
       }
     }
 
@@ -807,17 +999,26 @@
 
     area.addEventListener("keydown", function (event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      band = null;
       if (handleKey(event.key, event.shiftKey)) event.preventDefault();
     });
     area.addEventListener("pointermove", function (event) {
       hovered = true;
       var at = local(event);
       if (drag) drag.to = at.x;
-      else active = pick(at.x, at.y);
+      else {
+        active = pick(at.x, at.y);
+        var word = !active && event.target.getAttribute("data-word");
+        band = word ? { px: at.x, py: at.y, label: word } : null;
+      }
       mark();
     });
     area.addEventListener("pointerleave", function () {
       hovered = false;
+      if (band) {
+        band = null;
+        mark();
+      }
       if (!drag && d.activeElement !== area) {
         active = null;
         mark();

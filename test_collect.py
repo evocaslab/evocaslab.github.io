@@ -527,15 +527,15 @@ class CollectTest(unittest.TestCase):
         self.assertNotIn("v0", shown)
 
     def test_the_vendored_ui_files_are_the_tagged_ones(self) -> None:
-        # src/static/manifest.json of evocaslab/ui v0.81.0
+        # src/static/manifest.json of evocaslab/ui v0.92.1
         for name, digest in (
-            ("ui.js", "4763e6f3bc65078a698e8b684b1a664ba4afdec7ff4adda4a0ca312771e9bc26"),
+            ("ui.js", "ef15b9e4856b6c0d84b704eef6f8ea224bfabaceec2957115c6680986bc2435c"),
             ("ui.css", "e64132243a6d9046b9aff8e5cfcd8b134f0aa7e5ad4b8eace5997cf3f595cb53"),
             ("tokens.css", "fec8d0af4aa9b0e1c79cc3d11f46a7770eb692199b8d544c125dac12f5ae5b4f"),  # gitleaks:allow (sha256 of a public file, not a key)
             ("parts.js", "7d574f22a6357df019079312200024dc06273d211e178122ce41214e5dc8b435"),
             ("parts.css", "0811670fc365254ba47283bb94d164e3ecf6c4bfd84706d8f0fe10343e4576a7"),
-            ("chart.js", "89f20b46f15e8136725354ea34be4257817904b15123f0e99d6327f9f3a6cd51"),
-            ("chart.css", "2fb0edeae7adb5705da4e39a0e4c330bf04e0251cab97d0587ac3707cd42522e"),
+            ("chart.js", "09830ac6ebc768731973cc2f5a620d339f4d0afe769b006fbdad79141bb18f63"),
+            ("chart.css", "a962f59115e2fc5130b3e0d8d55fa3149fc86354291a04a8cce5981759cfc9ad"),
             # The copy of src/static/layout.css at the commit its header names, header included.
             ("layout.css", "1ee3c3b53764fae936528d02262089c246f4e9a3e3e97da9085f0c03ec3e9487"),
         ):
